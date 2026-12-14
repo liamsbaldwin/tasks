@@ -4820,16 +4820,7 @@ document.addEventListener("click", e => {
     return render();
   }
   if(e.target.closest("#plus")){ capture = !capture; return render(); }
-  if(e.target.closest("#newnote")){
-    const now = Date.now();
-    freshNote = "t" + now.toString(36);
-    data.tangents[freshNote] = { title: "", html: "", fns: {}, created: now };
-    save(); render();
-    $(".tangent__h")?.focus();
-    freshNote = null;
-    $(".tangent--new")?.classList.remove("tangent--new");
-    return;
-  }
+  if(e.target.closest("#newnote")) return newNote();
   const openBtn = e.target.closest("[data-opennote]");
   if(openBtn){
     openNote = openBtn.dataset.opennote; notePushed = true;
@@ -4855,15 +4846,7 @@ document.addEventListener("click", e => {
     }, 5000)]);
     return;
   }
-  if(e.target.closest("#newidea")){
-    const id = "i" + Date.now().toString(36);
-    data.ideas.push({id, title:"", stage:"reading", dek:"", deck:""});
-    openIdea = id; view = "idea"; openSource = null; srcFromIdea = null;
-    history.pushState(null, "", `#idea=${id}`);    // a new idea starts on its own page
-    save(); render();
-    $(".pagetitle[contenteditable]")?.focus();     // straight into naming it
-    return;
-  }
+  if(e.target.closest("#newidea")) return newIdea();
   const calNav = e.target.closest("[data-cal]");
   if(calNav){ calOffset += Number(calNav.dataset.cal); calSel = null; return renderPane(); }
   const pickDay = e.target.closest("[data-day]");
@@ -5044,6 +5027,35 @@ document.addEventListener("keydown", e => {
   if(document.documentElement.classList.contains("is-open")) setMenu(false);
 });
 
+function newNote(){
+  const now = Date.now();
+  freshNote = "t" + now.toString(36);
+  data.tangents[freshNote] = { title: "", html: "", fns: {}, created: now };
+  save(); render();
+  $(".tangent__h")?.focus();
+  freshNote = null;
+  $(".tangent--new")?.classList.remove("tangent--new");
+}
+function newIdea(replace = false){
+  const id = "i" + Date.now().toString(36);
+  data.ideas.push({id, title:"", stage:"reading", dek:"", deck:""});
+  openIdea = id; view = "idea"; openSource = null; srcFromIdea = null;
+  history[replace ? "replaceState" : "pushState"](null, "", `#idea=${id}`);   // a new idea starts on its own page
+  save(); render();
+  $(".pagetitle[contenteditable]")?.focus();     // straight into naming it
+}
+/* The iPhone widget's buttons open #new=idea or #new=note: the same as pressing that +.
+   The fragment is replaced at once, so a reload or Back does not add a second one. */
+function newFromHash(){
+  const m = /(?:^#|&)new=(idea|note)\b/.exec(location.hash || "");
+  if(!m) return false;
+  if(m[1] === "idea"){ newIdea(true); return true; }
+  history.replaceState(null, "", location.pathname + location.search);
+  view = "notes"; openNote = null;
+  newNote();
+  return true;
+}
+
 const noteInHash = () => (/(?:^#|&)note=([\w-]+)/.exec(location.hash) || [])[1] || null;
 const ideaInHash = () => {
   const m = /(?:^#|&)idea=([\w-]+)(&draft)?(?:&src=([\w-]+))?/.exec(location.hash);
@@ -5140,6 +5152,7 @@ window.visualViewport?.addEventListener("scroll", queueTilt);
 
 routeFromHash();
 
-render();
+if(!newFromHash()) render();
 startSync();
+window.addEventListener("hashchange", newFromHash);   // the widget tapped while the page is already open
 </script>
