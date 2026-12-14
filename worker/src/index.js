@@ -8,6 +8,7 @@
  *   GET  /api/fetch?url= fetch a bibliographic record on the page's behalf
  *   GET  /api/events     the edit history kept beside the notebook (history.js)
  *   GET  /api/progress   the Progress page's counts, open without the key (progress.js)
+ *   POST /api/add        one source, idea or note, for the Share menu and shortcuts (add.js)
  *
  * The store is dumb on purpose. It keeps one row and a version counter and knows
  * nothing about ideas or essays; merging two divergent copies is the client's job
@@ -22,6 +23,7 @@
 
 import * as history from "./history.js";
 import { progress } from "./progress.js";
+import * as quick from "./add.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const json = (body, status = 200, extra = {}) =>
@@ -173,7 +175,7 @@ export default {
     }
 
     if (!authorised(request, env)) {
-      return json({ error: "unauthorised" }, 401, { "www-authenticate": 'Bearer realm="marginalia"' });
+      return json({ error: "unauthorised", message: "Marginalia did not accept the key" }, 401, { "www-authenticate": 'Bearer realm="marginalia"' });
     }
 
     try {
@@ -198,6 +200,24 @@ export default {
         // a second round trip.
         return result.ok ? json({ version: result.version })
                          : json({ error: "stale", ...result.current }, 409);
+      }
+
+      if (url.pathname === "/api/add" && request.method === "POST") {
+        const body = await request.json().catch(() => null);
+        if (!body || typeof body !== "object") return json({ error: "expected a JSON body" }, 400);
+        try {
+          const item = await quick.build(body);
+          return json(await quick.add(item, {
+            read: () => readState(env),
+            write: (base, payload) => writeState(env, base, payload),
+            recorded: (before, after, version) => history.record(env, request, before, after, version),
+          }));
+        } catch (err) {
+          if (err instanceof quick.AddError) {
+            return json({ ok: false, error: err.message, message: `Not added: ${err.message}` }, err.status);
+          }
+          throw err;
+        }
       }
 
       if (url.pathname === "/api/events" && request.method === "GET") {
