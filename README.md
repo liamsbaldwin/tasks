@@ -41,6 +41,11 @@ Live at <https://marginalia.liambwin02.workers.dev>.
   browser. Counts only — never copies of the text — so it stays small (≈30 MB a year at
   most). Read it with `GET /api/events?since=<ms>`. See
   [`worker/src/history.js`](worker/src/history.js).
+- **The Home Screen widget.** `GET /api/progress?tz=<zone>` is the one endpoint open
+  without the key. It returns counts only, the same ones the Progress page draws: words
+  written per day for the last 400 days, and this year's readings, essays and videos.
+  It holds no titles and no text. An iPhone widget reads it to draw the progress grid,
+  since a widget cannot keep the key. See [`worker/src/progress.js`](worker/src/progress.js).
 - **Lookups.** Paste a link or drop a PDF and the source fills itself in
   ([`src/resolve.js`](src/resolve.js)): identifiers first (DOI, arXiv, ISBN, PMID), then
   what is printed in the PDF, then registry search. Every answer is checked against what

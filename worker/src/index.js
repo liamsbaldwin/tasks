@@ -7,6 +7,7 @@
  *   PUT  /api/state      store a new one, refusing a write built on a stale version
  *   GET  /api/fetch?url= fetch a bibliographic record on the page's behalf
  *   GET  /api/events     the edit history kept beside the notebook (history.js)
+ *   GET  /api/progress   the Progress page's counts, open without the key (progress.js)
  *
  * The store is dumb on purpose. It keeps one row and a version counter and knows
  * nothing about ideas or essays; merging two divergent copies is the client's job
@@ -20,6 +21,7 @@
  */
 
 import * as history from "./history.js";
+import { progress } from "./progress.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const json = (body, status = 200, extra = {}) =>
@@ -158,6 +160,16 @@ export default {
     if (!url.pathname.startsWith("/api/")) {
       // Everything else is the page itself, served by Workers Assets.
       return env.ASSETS.fetch(request);
+    }
+
+    // Counts only (words per day, readings/essays/videos this year), for the iPhone
+    // Home Screen widget, which cannot hold the key. Opened by Liam's choice.
+    if (url.pathname === "/api/progress" && request.method === "GET") {
+      try {
+        return json(await progress(env, url), 200, { "cache-control": "public, max-age=300" });
+      } catch (err) {
+        return json({ error: String(err && err.message || err) }, 502);
+      }
     }
 
     if (!authorised(request, env)) {

@@ -272,3 +272,36 @@ test("a cookie from before the key was changed is refused", async () => {
   assert.equal(res.status, 401);
   assert.equal(res.headers.get("set-cookie"), null);
 });
+
+/* ==================== the Home Screen widget's counts ==================== */
+
+test("the progress counts are open without the key, and hold no text", async () => {
+  const env = envWith();
+  const thisYear = new Date().getFullYear();
+  const log = [{ d: `${thisYear}-01-05`, kind: "reading" }, { d: `${thisYear}-01-06`, kind: "essay" }];
+  await put(env, 0, book("<p>one two</p>", 2000, { log }));
+  const now = Date.now();
+  await putFrom(env, 1, book("<p>one two three four five</p>", now, { log }), { "x-timezone": "UTC" });
+
+  const res = await call(env, "/api/progress?tz=UTC", {}, null);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("set-cookie"), null);           // no key handed out
+  const body = await res.json();
+  assert.equal(body.readings, 1);
+  assert.equal(body.essays, 1);
+  assert.equal(body.videos, 0);
+  assert.equal(body.days[body.today], 3);                       // three words typed today
+  assert.ok(!JSON.stringify(body).includes("three"));           // counts, never the words
+  assert.ok(!JSON.stringify(body).includes("An idea"));
+});
+
+test("a bad time zone falls back to UTC instead of failing", async () => {
+  const body = await (await call(envWith(), "/api/progress?tz=Not/AZone", {}, null)).json();
+  assert.equal(body.tz, "UTC");
+  assert.ok(Object.values(body.days).every(n => n > 0));   // only the hand-set days, no history
+});
+
+test("only GET opens the counts; the rest still needs the key", async () => {
+  assert.equal((await call(envWith(), "/api/progress", { method: "POST" }, null)).status, 401);
+  assert.equal((await call(envWith(), "/api/state", {}, null)).status, 401);
+});
