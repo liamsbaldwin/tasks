@@ -46,6 +46,12 @@ Live at <https://marginalia.liambwin02.workers.dev>.
   written per day for the last 400 days, and this year's readings, essays and videos.
   It holds no titles and no text. An iPhone widget reads it to draw the progress grid,
   since a widget cannot keep the key. See [`worker/src/progress.js`](worker/src/progress.js).
+- **Share menu and quick add.** `POST /api/add` (with the key) puts one source, idea or
+  note straight into the stored notebook, looking a source up with the page's own
+  resolver and dating it with the page's own `stamp()`, so open pages merge it in on
+  their next pull. Two Apple Shortcuts use it: one in the Share menu on iPhone and Mac,
+  one behind a Home Screen widget for ideas and notes. Setup: [`SHORTCUTS.md`](SHORTCUTS.md);
+  code: [`worker/src/add.js`](worker/src/add.js).
 - **Lookups.** Paste a link or drop a PDF and the source fills itself in
   ([`src/resolve.js`](src/resolve.js)): identifiers first (DOI, arXiv, ISBN, PMID), then
   what is printed in the PDF, then registry search. Every answer is checked against what
@@ -99,9 +105,11 @@ src/sync.js              per-record merge, timestamps, tombstones
 src/favicon.js           icons, inlined by the bundler
 worker/src/index.js      the Worker: /api/state, /api/events, /api/fetch, static page
 worker/src/history.js    the edit-history diff and the events table
+worker/src/add.js        POST /api/add: quick add for the Share menu and shortcuts
 worker/schema.sql        D1 tables (safe to re-run)
 worker/wrangler.toml     Cloudflare config
 build.mjs, bin/          build, bundle, local server, CLI resolver, smoke test
 test/                    node --test suites and sample PDFs
 SETUP.md                 one-off Cloudflare setup, devices, the sync indicator
+SHORTCUTS.md             the Share-menu and Home Screen shortcuts
 ```

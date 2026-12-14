@@ -305,3 +305,114 @@ test("only GET opens the counts; the rest still needs the key", async () => {
   assert.equal((await call(envWith(), "/api/progress", { method: "POST" }, null)).status, 401);
   assert.equal((await call(envWith(), "/api/state", {}, null)).status, 401);
 });
+
+/* ==================== quick add (Share menu, shortcuts) ==================== */
+
+import { merge } from "../src/sync.js";
+
+const ARTICLE = `<html><head><title>ignored</title>
+<meta name="citation_title" content="The Use of Knowledge in Society">
+<meta name="citation_author" content="Hayek, F. A.">
+<meta name="citation_publication_date" content="1945">
+</head><body></body></html>`;
+
+/** Stand in for the network: every lookup gets the article page. */
+async function withPage(html, fn) {
+  const real = globalThis.fetch, asked = [];
+  globalThis.fetch = async url => { asked.push(String(url)); return new Response(html, { headers: { "content-type": "text/html" } }); };
+  try { return await fn(asked); } finally { globalThis.fetch = real; }
+}
+
+const addVia = (env, body, token = TOKEN) =>
+  call(env, "/api/add", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, token);
+
+test("a shared link becomes a looked-up, unfiled source, dated like a save in the page", async () => {
+  const env = envWith();
+  await put(env, 0, book("x", 2000));
+  await withPage(ARTICLE, async () => {
+    const res = await addVia(env, { kind: "source", url: "https://example.org/hayek" });
+    assert.equal(res.status, 200);
+    const out = await res.json();
+    assert.equal(out.ok, true);
+    assert.equal(out.title, "The Use of Knowledge in Society");
+    const { version, payload } = await (await call(env, "/api/state")).json();
+    assert.equal(version, 2);
+    const r = payload.readings[0];
+    assert.equal(r.id, out.id);
+    assert.deepEqual(r.authors, ["F. A. Hayek"]);
+    assert.deepEqual(r.ideas, []);
+    assert.equal(r.pasted, "https://example.org/hayek");
+    assert.ok(payload.mtimes[`reading:${r.id}`] > 0 && payload.ctimes[`reading:${r.id}`] > 0);
+    assert.equal(payload.drafts.a, "x");                    // the rest of the notebook untouched
+  });
+  assert.ok(env.DB.events.some(e => e.version === 2 && e.kind === "reading" && e.action === "create"));
+});
+
+test("the link is picked out of shared text, and sharing it twice adds it once", async () => {
+  const env = envWith();
+  await withPage(ARTICLE, async () => {
+    const first = await (await addVia(env, { text: "Look at this: https://example.org/hayek." })).json();
+    const again = await (await addVia(env, { url: "https://example.org/hayek" })).json();
+    assert.equal(again.already, true);
+    assert.equal(again.id, first.id);
+    const { version, payload } = await (await call(env, "/api/state")).json();
+    assert.equal(version, 1);
+    assert.equal(payload.readings.length, 1);
+    assert.equal(payload.readings[0].pasted, "https://example.org/hayek");
+  });
+});
+
+test("a link that cannot be looked up is still kept, marked to check", async () => {
+  const env = envWith();
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError("network down"); };
+  try {
+    const out = await (await addVia(env, { url: "https://example.org/x" })).json();
+    assert.equal(out.ok, true);
+    const { payload } = await (await call(env, "/api/state")).json();
+    assert.equal(payload.readings[0].needsReview, true);
+    assert.equal(payload.readings[0].url, "https://example.org/x");
+  } finally { globalThis.fetch = real; }
+});
+
+test("an idea and a note go in with their words", async () => {
+  const env = envWith();
+  await put(env, 0, book("x", 2000));
+  const idea = await (await addVia(env, { kind: "idea", text: "Maps that  forget" })).json();
+  const note = await (await addVia(env, { kind: "note", text: "first line\nsecond\n\nnew para" })).json();
+  assert.equal(idea.title, "Maps that forget");
+  const { payload } = await (await call(env, "/api/state")).json();
+  assert.deepEqual(payload.ideas.at(-1), { id: idea.id, title: "Maps that forget", stage: "reading", dek: "", deck: "" });
+  assert.equal(payload.tangents[note.id].html, "<p>first line<br>second</p><p>new para</p>");
+  assert.equal(payload.tangents[note.id].title, "");
+});
+
+test("a device that had not pulled yet keeps the added record when it merges", async () => {
+  const env = envWith();
+  await put(env, 0, book("x", 2000));
+  const stale = (await (await call(env, "/api/state")).json()).payload;
+  const idea = await (await addVia(env, { kind: "idea", text: "Shared from the phone" })).json();
+  const local = { ...stale, drafts: { a: "x y" }, mtimes: { ...stale.mtimes, "draft:a": Date.now() + 1000 } };
+  const server = (await (await call(env, "/api/state")).json()).payload;
+  const merged = merge(local, server);
+  assert.ok(merged.ideas.some(i => i.id === idea.id));
+  assert.equal(merged.drafts.a, "x y");
+});
+
+test("quick add needs the key, a body, and a kind it knows", async () => {
+  const env = envWith();
+  assert.equal((await addVia(env, { kind: "idea", text: "x" }, null)).status, 401);
+  assert.equal((await addVia(env, { kind: "idea", text: "x" }, "wrong-token!")).status, 401);
+  assert.equal((await addVia(env, { kind: "idea", text: "  " })).status, 400);
+  assert.equal((await addVia(env, { kind: "poem", text: "x" })).status, 400);
+  assert.equal((await addVia(env, { kind: "source" })).status, 400);
+  const bad = await call(env, "/api/add", { method: "POST", body: "not json" });
+  assert.equal(bad.status, 400);
+});
+
+test("every quick-add answer carries a line to show in a notification", async () => {
+  const env = envWith();
+  assert.equal((await (await addVia(env, { kind: "idea", text: "Tides" })).json()).message, "Added “Tides”");
+  assert.equal((await (await addVia(env, { kind: "idea", text: "" })).json()).message, "Not added: an idea needs some text");
+  assert.equal((await (await addVia(env, { kind: "idea", text: "x" }, null)).json()).message, "Marginalia did not accept the key");
+});
