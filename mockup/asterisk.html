@@ -2735,8 +2735,9 @@ function ideaLists(row){
   </div>`;
 }
 
-/* A source set aside with its ideas: every idea it is filed under is for later. */
-const forLater = r => r.ideas.length > 0 && r.ideas.every(id => data.ideas.find(i => i.id === id)?.later);
+/* A source set aside: on its own (saved "for later" from the Share menu, or set aside on
+   its page), or with its ideas, when every idea it is filed under is for later. */
+const forLater = r => !!r.later || (r.ideas.length > 0 && r.ideas.every(id => data.ideas.find(i => i.id === id)?.later));
 
 /* An idea: what it is, the way into its draft, and what it is being read against. */
 function viewIdea(){
@@ -2950,7 +2951,9 @@ function viewSource(){
     ${countBar(words(r.note), READING_WORDS, "a reading")}
     <span class="foot__m"><button class="meta" data-kind title="Click to change what it is">${
       KIND[r.kind] || "Source"}</button> &middot;
-    ${filedMenu(r)}</span></div>`;
+    ${filedMenu(r)} &middot;
+    <button class="meta" data-srclater title="${r.later ? "Set aside for later. Click to bring it back" : "Click to set it aside for later"}"
+      >${r.later ? "For later" : "Now"}</button></span></div>`;
 }
 
 /* The project a reading is filed under, and the list to change it. An idea with no
@@ -4893,6 +4896,14 @@ document.addEventListener("click", e => {
       save();
     }
     $("#filemenu")?.setAttribute("hidden", "");
+    return;
+  }
+  if(e.target.closest("[data-srclater]")){
+    const r = data.readings.find(x => x.id === openSource);
+    if(r){
+      if(r.later) delete r.later; else r.later = true;
+      save(); render({ keepScroll: true });
+    }
     return;
   }
   if(e.target.closest("[data-kind]")){

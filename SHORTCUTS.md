@@ -48,6 +48,23 @@ In the **Shortcuts** app, tap **+** to start a new shortcut, and name it
 5. Add **Get Dictionary Value**: *Get **Value** for **message** in **Contents of URL***.
 6. Add **Show Notification** and put the **Dictionary Value** variable in it.
 
+### Optional: choose the idea, the type and "for later" as you share
+
+Between steps 3 and 4, add:
+
+- **Get Contents of URL** `https://marginalia.liambwin02.workers.dev/api/ideas`, method GET,
+  with the same `Authorization` header. It answers with your idea names, then `Unfiled`.
+- **Choose from List** on its result, prompt `Which idea?`.
+- **Choose from Menu**, prompt `What is it?`, options `Essay`, `Paper`, `Book`, `Talk`,
+  each holding a **Text** action with the same word. Save the **Menu Result**
+  (**Set Variable** `Type`).
+- **Choose from Menu**, prompt `When?`, options `Now` and `For later`, each holding a
+  **Text** action with the same words.
+
+Then add three more Text fields to the JSON body: `idea` = **Chosen Item**, `type` =
+**Type**, `later` = the second **Menu Result**. The notification then reads *Added "…" to
+Legibility, for later*. Sharing a source that is already there files it as chosen.
+
 That's it. In Safari (or any app with a Share button) tap **Share → Add to Marginalia**.
 A notification says *Added "The Use of Knowledge in Society"*, or what went wrong.
 
@@ -104,9 +121,13 @@ Authorization: Bearer <SYNC_TOKEN>
 Content-Type: application/json
 
 {"kind": "source", "url": "https://…"}        a link, DOI, arXiv id, ISBN or title
+   optional: "idea": "<title or id>" | "Unfiled", "type": "essay|paper|book|talk",
+             "later": "For later" | "Now" | true
 {"kind": "idea",   "text": "Maps that forget"}
 {"kind": "note",   "text": "…", "title": "…"}  title is optional
 
 → 200 {"ok": true, "kind": "source", "id": "n…", "title": "…", "message": "Added “…”"}
    (with "already": true when that source was there before)
+
+GET /api/ideas   (with the key)  →  ["Legibility", "Old maps", "Unfiled"]
 ```

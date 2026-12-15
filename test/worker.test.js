@@ -436,3 +436,60 @@ test("a whole page of text with no link in it is refused, saying why", async () 
   assert.equal(res.status, 400);
   assert.match((await res.json()).message, /sent the page's text, not its URL/);
 });
+
+/* ==================== choices from the shortcut: idea, type, for later ==================== */
+
+const withIdeas = () => ({
+  ideas: [{ id: "a", title: "Legibility" }, { id: "b", title: "Old maps", later: true }, { id: "c", title: "" }],
+  readings: [], mtimes: { "idea:a": 1, "idea:b": 1, "idea:c": 1 }, ctimes: {}, tombs: {},
+});
+
+test("the idea menu lists the ideas in play, then those for later, then Unfiled", async () => {
+  const env = envWith();
+  await put(env, 0, withIdeas());
+  assert.deepEqual(await (await call(env, "/api/ideas")).json(), ["Legibility", "Old maps", "Unfiled"]);
+  assert.equal((await call(env, "/api/ideas", {}, null)).status, 401);
+});
+
+test("a shared source is filed under the chosen idea, as the chosen type, for later", async () => {
+  const env = envWith();
+  await put(env, 0, withIdeas());
+  await withPage(ARTICLE, async () => {
+    const out = await (await addVia(env, { kind: "source", url: "https://example.org/hayek",
+      idea: "Legibility", type: "Essay", later: "For later" })).json();
+    assert.equal(out.message, "Added “The Use of Knowledge in Society” to Legibility, for later");
+    const r = (await (await call(env, "/api/state")).json()).payload.readings[0];
+    assert.deepEqual(r.ideas, ["a"]);
+    assert.equal(r.kind, "essay");
+    assert.equal(r.later, true);
+  });
+});
+
+test("Unfiled and Now leave a source unfiled and in play; an unknown idea is refused", async () => {
+  const env = envWith();
+  await put(env, 0, withIdeas());
+  await withPage(ARTICLE, async () => {
+    await addVia(env, { url: "https://example.org/hayek", idea: "Unfiled", later: "Now", type: "" });
+    const r = (await (await call(env, "/api/state")).json()).payload.readings[0];
+    assert.deepEqual(r.ideas, []);
+    assert.equal(r.later, undefined);
+    assert.equal(r.kind, "essay");                           // the lookup's own type stands
+    const bad = await addVia(env, { url: "https://example.org/other", idea: "Nope" });
+    assert.equal(bad.status, 400);
+    assert.match((await bad.json()).message, /no idea called "Nope"/);
+  });
+});
+
+test("sharing a source again with choices files it as chosen", async () => {
+  const env = envWith();
+  await put(env, 0, withIdeas());
+  await withPage(ARTICLE, async () => {
+    await addVia(env, { url: "https://example.org/hayek" });
+    const again = await (await addVia(env, { url: "https://example.org/hayek", idea: "Old maps", type: "book" })).json();
+    assert.match(again.message, /^Updated .* to Old maps$/);
+    const { payload } = await (await call(env, "/api/state")).json();
+    assert.equal(payload.readings.length, 1);
+    assert.deepEqual(payload.readings[0].ideas, ["b"]);
+    assert.equal(payload.readings[0].kind, "book");
+  });
+});

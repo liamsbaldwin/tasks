@@ -9,6 +9,7 @@
  *   GET  /api/events     the edit history kept beside the notebook (history.js)
  *   GET  /api/progress   the Progress page's counts, open without the key (progress.js)
  *   POST /api/add        one source, idea or note, for the Share menu and shortcuts (add.js)
+ *   GET  /api/ideas      the idea names, for the shortcut's "Which idea?" menu (add.js)
  *
  * The store is dumb on purpose. It keeps one row and a version counter and knows
  * nothing about ideas or essays; merging two divergent copies is the client's job
@@ -218,6 +219,11 @@ export default {
           }
           throw err;
         }
+      }
+
+      // The idea names, for the shortcut's "Which idea?" menu: a plain JSON list of words.
+      if (url.pathname === "/api/ideas" && request.method === "GET") {
+        return json(quick.ideaChoices((await readState(env)).payload));
       }
 
       if (url.pathname === "/api/events" && request.method === "GET") {
