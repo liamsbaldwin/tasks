@@ -87,6 +87,35 @@ const sameSource = (a, b) =>
   (a.pasted && a.pasted === b.pasted) || (a.doi && b.doi && a.doi.toLowerCase() === b.doi.toLowerCase()) ||
   (a.arxiv && a.arxiv === b.arxiv);
 
+/* What a source is, as the page names it (KIND in mockup/asterisk.html). */
+export const SOURCE_TYPES = { book: "book", paper: "paper", essay: "essay", talk: "talk",
+                              article: "essay", video: "talk", lecture: "talk", podcast: "talk" };
+const sourceType = v => typeof v === "string" ? SOURCE_TYPES[v.trim().toLowerCase()] || null : null;
+
+/* A menu in a shortcut sends words, not booleans: "For later", "Yes", "Now". */
+const truthy = v => v === true || v === 1 ||
+  (typeof v === "string" && /^(true|yes|y|1|later|for later|save for later)$/i.test(v.trim()));
+
+const UNFILED = "Unfiled";
+const ideaTitle = i => (i.title || "").trim();
+
+/** The idea a choice names: by id, or by its title as the menu showed it. */
+function findIdea(ideas, choice) {
+  if (!choice || choice.toLowerCase() === UNFILED.toLowerCase()) return null;
+  return ideas.find(i => i.id === choice) ||
+         ideas.find(i => ideaTitle(i) === choice) ||
+         ideas.find(i => ideaTitle(i).toLowerCase() === choice.toLowerCase()) || null;
+}
+
+/**
+ * The ideas to choose from, as the shortcut's menu lists them: the ones in play, then the
+ * ones set aside for later, then "Unfiled". Named ideas only, as in the page's own menu.
+ */
+export function ideaChoices(payload) {
+  const ideas = normalise(payload || emptyPayload()).ideas.filter(ideaTitle);
+  return [...ideas.filter(i => !i.later), ...ideas.filter(i => i.later)].map(ideaTitle).concat(UNFILED);
+}
+
 /**
  * Work out the record to add. Done once, before the write, because a lookup can take
  * seconds and must not be repeated if the write has to be retried.
@@ -100,7 +129,12 @@ export async function build(body, { fetchImpl = lookupFetch, now = Date.now() } 
 
   if (kind === "source" || kind === "reading") {
     const input = sourceInput(body || {});
-    return { kind: "source", record: await lookUp(input, fetchImpl, now) };
+    const record = await lookUp(input, fetchImpl, now);
+    const type = sourceType(body.type);
+    if (type) record.kind = type;
+    if (truthy(body.later)) record.later = true;
+    return { kind: "source", record, idea: typeof body.idea === "string" ? body.idea.trim() : "",
+             chose: { type, later: truthy(body.later) } };
   }
   if (kind === "idea") {
     if (!text) throw new AddError("an idea needs some text");
@@ -121,10 +155,24 @@ export function insert(payload, item, now = Date.now()) {
   const before = normalise(payload || emptyPayload());
   const after = normalise(before);
   if (item.kind === "source") {
+    const idea = findIdea(after.ideas, item.idea);
+    if (item.idea && !idea && item.idea.toLowerCase() !== UNFILED.toLowerCase()) {
+      throw new AddError(`no idea called "${item.idea}"`);
+    }
     const dup = after.readings.find(r => sameSource(r, item.record));
-    if (dup) return { payload: null, id: dup.id, title: dup.title || dup.pasted, already: true };
+    if (dup) {
+      // Shared again with choices made: file it as chosen this time, rather than ignore them.
+      const was = JSON.stringify(dup);
+      if (idea && !dup.ideas.includes(idea.id)) dup.ideas = [idea.id];
+      if (item.chose?.type) dup.kind = item.chose.type;
+      if (item.chose?.later) dup.later = true;
+      const changed = JSON.stringify(dup) !== was;
+      return { payload: changed ? stamp(before, after, now) : null, id: dup.id,
+               title: dup.title || dup.pasted, already: !changed, updated: changed, idea };
+    }
+    if (idea) item.record.ideas = [idea.id];
     after.readings.unshift(item.record);
-    return { payload: stamp(before, after, now), id: item.record.id, title: item.record.title || item.record.pasted };
+    return { payload: stamp(before, after, now), id: item.record.id, title: item.record.title || item.record.pasted, idea };
   }
   if (item.kind === "idea") {
     after.ideas.push(item.record);
@@ -146,7 +194,10 @@ export async function add(item, store, now = Date.now()) {
     const answer = { ok: true, kind: item.kind, id: out.id, title: out.title || null };
     const what = out.title ? `“${out.title}”` : `a ${item.kind}`;
     if (out.already) return { ...answer, already: true, message: `Already in Marginalia: ${what}` };
-    answer.message = `Added ${what}` + (item.kind === "source" && item.record.needsReview ? " (check it)" : "");
+    const where = item.kind === "source"
+      ? (out.idea ? ` to ${ideaTitle(out.idea)}` : "") + (item.chose?.later ? ", for later" : "") : "";
+    answer.message = (out.updated ? `Updated ${what}` : `Added ${what}`) + where +
+      (item.kind === "source" && item.record.needsReview && !out.updated ? " (check it)" : "");
     const result = await store.write(current.version, out.payload);
     if (result.ok) {
       await store.recorded(current.payload, out.payload, result.version);
