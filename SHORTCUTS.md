@@ -33,7 +33,9 @@ In the **Shortcuts** app, tap **+** to start a new shortcut, and name it
 2. At the top a line now reads *Receive **Any** input from **Share Sheet***. Tap **Any**
    and leave only **URLs**, **Safari web pages** and **Text** ticked. On the same line
    *If there's no input*, choose **Get Clipboard**, so it also works on a copied link.
-3. Add the action **Get Contents of URL**.
+3. Add **Get URLs from Input** (*Get URLs from **Shortcut Input***). Without it Safari
+   hands over the page's text instead of its address.
+4. Add the action **Get Contents of URL**.
    - URL: `https://marginalia.liambwin02.workers.dev/api/add`
    - Tap the arrow (**Show More**):
      - **Method**: `POST`
@@ -41,10 +43,10 @@ In the **Shortcuts** app, tap **+** to start a new shortcut, and name it
        by your key (one space after *Bearer*).
      - **Request Body**: `JSON`. Add two **Text** fields:
        - `kind` = `source`
-       - `url` = the **Shortcut Input** variable (tap the field, then choose
-         *Shortcut Input* from the variables above the keyboard)
-4. Add **Get Dictionary Value**: *Get **Value** for **message** in **Contents of URL***.
-5. Add **Show Notification** and put the **Dictionary Value** variable in it.
+       - `url` = the **URLs** variable from step 3 (tap the field, then choose
+         *URLs* from the variables above the keyboard, not *Shortcut Input*)
+5. Add **Get Dictionary Value**: *Get **Value** for **message** in **Contents of URL***.
+6. Add **Show Notification** and put the **Dictionary Value** variable in it.
 
 That's it. In Safari (or any app with a Share button) tap **Share → Add to Marginalia**.
 A notification says *Added "The Use of Knowledge in Society"*, or what went wrong.
@@ -64,7 +66,7 @@ New shortcut, named **Marginalia note**.
 3. After **End Menu**, add **Ask for Input**: *Ask for **Text*** with the prompt
    `What's the idea or note?` (Optional: in **Show More** turn on **Allow Multiple Lines**
    for notes.)
-4. Add **Get Contents of URL**, set up exactly as in step 3 above, except the JSON body:
+4. Add **Get Contents of URL**, set up exactly as in step 4 above, except the JSON body:
    - `kind` = the **Menu Result** variable
    - `text` = the **Provided Input** variable
 5. Add **Get Dictionary Value** (*Value* for `message`) and **Show Notification**, as
@@ -88,6 +90,7 @@ Notes page; a blank line in what you type starts a new paragraph.
 
 | The notification says | What to do |
 |---|---|
+| *Not added: no link in what was shared* | The shortcut sent the page's text. Add **Get URLs from Input** first and send its *URLs* as `url`. |
 | *Marginalia did not accept the key* | The header must read `Bearer ` then the key, nothing else. |
 | *Not added: …* | It says what was missing, e.g. an idea with no words. |
 | *Added "…" (check it)* | The lookup couldn't confirm it (or it's a PDF link, which only the page can read). Open it under Sources and fix it, or drop the PDF on it. |
