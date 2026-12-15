@@ -20,6 +20,7 @@ import { emptyPayload, normalise, stamp, plainToHtml } from "../../src/sync.js";
 import { resolveSource, parseIdentifiers } from "../../src/resolve.js";
 
 const MAX_TEXT = 20_000;
+const MAX_SOURCE_TEXT = 500;              // a DOI, an ISBN, a title: not a whole article
 const LOOKUP_TIMEOUT_MS = 12_000;
 const TRIES = 4;
 
@@ -32,11 +33,17 @@ export class AddError extends Error {
 const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/i;
 
 function sourceInput(body) {
-  const raw = [body.url, body.text].find(v => typeof v === "string" && v.trim());
-  if (!raw) throw new AddError("nothing to add: send a url or text");
-  const v = raw.trim().slice(0, MAX_TEXT);
-  const m = URL_IN_TEXT.exec(v);
-  return m ? m[0].replace(/[).,;:!?]+$/, "") : v;
+  // A shortcut can hand over a Safari page as its text rather than its address, and can
+  // put it in any field. Look for a link in every field before giving up on one.
+  const fields = [body.url, body.text, body.kind].filter(v => typeof v === "string" && v.trim());
+  for (const f of fields) {
+    const m = URL_IN_TEXT.exec(f);
+    if (m) return m[0].replace(/[).,;:!?]+$/, "");
+  }
+  const short = [body.url, body.text].find(v => typeof v === "string" && v.trim() && v.trim().length <= MAX_SOURCE_TEXT);
+  if (short) return short.trim();
+  if (fields.length) throw new AddError("no link in what was shared (the shortcut sent the page's text, not its URL)");
+  throw new AddError("nothing to add: send a url or text");
 }
 
 /** The registries and publisher pages, asked from here as the lookup proxy asks them. */
@@ -85,7 +92,10 @@ const sameSource = (a, b) =>
  * seconds and must not be repeated if the write has to be retried.
  */
 export async function build(body, { fetchImpl = lookupFetch, now = Date.now() } = {}) {
-  const kind = body && typeof body.kind === "string" ? body.kind.toLowerCase() : "source";
+  const given = body && typeof body.kind === "string" ? body.kind.trim().toLowerCase() : "";
+  // A word that is not a kind is a mistake to report; anything else in that field (empty,
+  // or a whole shared page put there by a shortcut) means a source.
+  const kind = /^[a-z]{1,20}$/.test(given) ? given : "source";
   const text = typeof body?.text === "string" ? body.text.trim().slice(0, MAX_TEXT) : "";
 
   if (kind === "source" || kind === "reading") {

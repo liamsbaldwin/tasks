@@ -416,3 +416,23 @@ test("every quick-add answer carries a line to show in a notification", async ()
   assert.equal((await (await addVia(env, { kind: "idea", text: "" })).json()).message, "Not added: an idea needs some text");
   assert.equal((await (await addVia(env, { kind: "idea", text: "x" }, null)).json()).message, "Marginalia did not accept the key");
 });
+
+test("a shared page that arrives as its text, even in the wrong field, is found by its link", async () => {
+  const env = envWith();
+  const page = "Skip to content\nSUBSCRIBE\nShame Storm\nHELEN ANDREWS\nhttps://example.org/hayek\nAfter a lifetime of impeccably correct opinions…";
+  await withPage(ARTICLE, async () => {
+    const out = await (await addVia(env, { kind: page, url: page })).json();
+    assert.equal(out.ok, true);
+    assert.equal(out.kind, "source");
+    const { payload } = await (await call(env, "/api/state")).json();
+    assert.equal(payload.readings[0].pasted, "https://example.org/hayek");
+  });
+});
+
+test("a whole page of text with no link in it is refused, saying why", async () => {
+  const env = envWith();
+  const page = "Skip to content ".repeat(60);
+  const res = await addVia(env, { kind: page, url: page });
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).message, /sent the page's text, not its URL/);
+});
