@@ -46,6 +46,9 @@ Live at <https://marginalia.liambwin02.workers.dev>.
   written per day for the last 400 days, and this year's readings, essays and videos.
   It holds no titles and no text. An iPhone widget reads it to draw the progress grid,
   since a widget cannot keep the key. See [`worker/src/progress.js`](worker/src/progress.js).
+- **The X4 Pro.** An Ink App for the Xteink X4 Pro e-reader draws the same grid from the same
+  endpoint (with `tz=auto`: the zone of the latest edit), and can be the reader's lock screen.
+  Setup and code: [`x4/README.md`](x4/README.md).
 - **Share menu and quick add.** `POST /api/add` (with the key) puts one source, idea or
   note straight into the stored notebook, looking a source up with the page's own
   resolver and dating it with the page's own `stamp()`, so open pages merge it in on
