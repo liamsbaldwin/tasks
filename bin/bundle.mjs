@@ -6,7 +6,7 @@
  *
  *   npm run bundle
  */
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, copyFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { FAVICON, ICONS } from "../src/favicon.js";
 
@@ -32,4 +32,7 @@ ${FAVICON}
 await mkdir(DIR, { recursive: true });
 await writeFile(DIR + "index.html", page);
 for (const [name, bytes] of Object.entries(ICONS)) await writeFile(DIR + name, bytes);
+// The X4 Pro app (x4/), for XTApp Studio's Import backup: python -I x4/export.py builds it.
+await mkdir(DIR + "x4", { recursive: true });
+await copyFile(fileURLToPath(new URL("../x4/dist/marginalia-studio.zip", import.meta.url)), DIR + "x4/marginalia-studio.zip");
 console.log(`wrote worker/public/index.html (${(page.length / 1024 / 1024).toFixed(2)}MB)`);

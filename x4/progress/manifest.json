@@ -1,0 +1,26 @@
+{
+  "app_id": "marginalia",
+  "display_name": "Marginalia",
+  "version": "1.0.0",
+  "author": "Liam",
+  "description": "Your Marginalia writing progress: the year's grid of words written a day, this year's readings, essays and videos, today, this week and your streak. It can be the lock screen, updated every hour.",
+  "entry": "index.lua",
+  "api": "2.26",
+  "permissions": ["net"],
+  "lockscreen": {
+    "enabled": true,
+    "entry": "lockscreen.lua",
+    "interval_sec": 3600,
+    "net": true
+  },
+  "widgets": [
+    {
+      "id": "today",
+      "name": "Writing",
+      "layouts": {
+        "2x1": "today_2x1.json",
+        "2x2": "today_2x2.json"
+      }
+    }
+  ]
+}

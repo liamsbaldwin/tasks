@@ -301,6 +301,16 @@ test("a bad time zone falls back to UTC instead of failing", async () => {
   assert.ok(Object.values(body.days).every(n => n > 0));   // only the hand-set days, no history
 });
 
+test("tz=auto counts days in the zone of the latest edit, for a reader that knows no zone", async () => {
+  const env = envWith();
+  await put(env, 0, book("<p>one two</p>", 2000));
+  await putFrom(env, 1, book("<p>one two three</p>", Date.now()), { "x-timezone": "Asia/Tokyo" });
+  const body = await (await call(env, "/api/progress?tz=auto", {}, null)).json();
+  assert.equal(body.tz, "Asia/Tokyo");
+  // with no history at all, auto is UTC
+  assert.equal((await (await call(envWith(), "/api/progress?tz=auto", {}, null)).json()).tz, "UTC");
+});
+
 test("only GET opens the counts; the rest still needs the key", async () => {
   assert.equal((await call(envWith(), "/api/progress", { method: "POST" }, null)).status, 401);
   assert.equal((await call(envWith(), "/api/state", {}, null)).status, 401);
