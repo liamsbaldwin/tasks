@@ -8,6 +8,7 @@
 local INTERVAL = 3600         -- ctx.lock:set_interval takes 30..3600 s
 local SLACK = 120             -- a wake may come a minute or two early
 local pending = false
+local fresh = false           -- new counts came in this session: update the widget too
 
 local function done()
   -- store: cut (the store's API gives a lock screen no network and no ctx.lock)
@@ -29,6 +30,7 @@ function on_load()
     if stale and ctx.net then
       pending = P.fetch(function(d)
         pending = false
+        fresh = d ~= nil
         pcall(function() ctx:invalidate() end)         -- draw again, fresh or not; that draw ends it
       end)
     end
@@ -52,7 +54,7 @@ function on_draw(c, g)
     local img = P.image()
     P.screen(g, M, 80, img)
     if img then pcall(function() img:release() end) end
-    P.publish_widget(M, P.stamp(at, P.clock()))
+    if fresh then P.publish_widget(M, P.stamp(at, P.clock())); fresh = false end
     g:text(24, P.H - 44, P.stamp(at, P.clock()), { font = ctx.fonts.small })
   end)
   if not ok then pcall(function() g:text(10, 760, 'lock error: ' .. tostring(err):sub(1, 40)) end) end

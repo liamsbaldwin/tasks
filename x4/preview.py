@@ -148,25 +148,35 @@ def runtime(entry, data, now, store=False):
 
 
 def answer(lua, host, body, status=200, png=None):
-    """Answer the counts request, then (if it follows) the picture's."""
+    """Answer the counts request, then each picture's that follows it (png: view -> bytes)."""
     reqs = list(host.requests.values())
     assert reqs, 'the app asked nothing'
     req = reqs[-1]
     assert req.opts.url.endswith('/api/progress?tz=auto'), req.opts.url
     host.requests = lua.table()
     req.fn(lua.globals().ctx, lua.table_from({'status': status, 'body': body}))
-    reqs = list(host.requests.values())
-    if status < 400:
-        assert reqs and reqs[-1].opts.url.endswith('/api/progress.png?tz=auto'), 'no picture asked for'
+    asked = []
+    while True:
+        reqs = list(host.requests.values())
+        if not reqs:
+            break
         host.requests = lua.table()
-        reqs[-1].fn(lua.globals().ctx, lua.table_from({'status': 200 if png else 502, 'body': png or 'no'}))
+        url = reqs[-1].opts.url
+        assert '/api/progress.png?tz=auto' in url, url
+        view = url.split('&view=')[1] if '&view=' in url else 'screen'
+        asked.append(view)
+        pic = (png or {}).get(view)
+        reqs[-1].fn(lua.globals().ctx, lua.table_from({'status': 200 if pic else 502, 'body': pic or 'no'}))
+    if status < 400:
+        assert 'screen' in asked, asked
+    return asked
 
 
-def render_png(data):
+def render_png(data, view='screen'):
     with tempfile.TemporaryDirectory() as d:
         src, out = os.path.join(d, 'p.json'), os.path.join(d, 'p.png')
         json.dump(data, open(src, 'w'))
-        subprocess.run(['node', os.path.join(HERE, 'render.mjs'), src, out], check=True)
+        subprocess.run(['node', os.path.join(HERE, 'render.mjs'), src, out, view], check=True)
         return open(out, 'rb').read()
 
 
@@ -203,14 +213,13 @@ def paint(lua, path):
 
 
 # the Desk widget's cells, as the layouts' own coordinates suggest (the firmware does not say)
-WIDGET_PX = {'1x1': (212, 212), '2x1': (440, 196), '2x2': (440, 440)}
+WIDGET_PX = {'1x1': (212, 212), '2x1': (440, 204), '2x2': (440, 440)}
 STYLE = {'label': 24, 'caption': 17}
 
 
 def paint_widgets(snap):
-    """Each layout filled with the snapshot's fields, as the system would draw it: one picture
-    each, and all three on one sheet (dist/widgets.png)."""
-    fields = {k: snap[k]['text'] for k in snap if k not in ('open', 'expires_at')}
+    """Each layout filled with the snapshot, as the reader would draw it: one picture each, and all
+    three on one sheet (dist/widgets.png)."""
     shots = {}
     for size, (w, h) in WIDGET_PX.items():
         lay = json.load(open(os.path.join(APP, f'writing_{size}.json')))
@@ -220,15 +229,17 @@ def paint_widgets(snap):
         d.rounded_rectangle([1, 1, w - 2, h - 2], radius=12, outline=0, width=2)
         for n in lay['nodes']:
             assert n['x'] + n['w'] <= w and n['y'] + n['h'] <= h, (size, n)
-            if n['type'] == 'line':
-                d.line([n['x'], n['y'], n['x'] + n['w'], n['y']], fill=0)
-                continue
-            assert n['field'] in fields, (size, n['field'])
-            f = ImageFont.truetype(FONT, STYLE[n['style']])
-            s = str(fields[n['field']])
-            assert f.getlength(s) <= n['w'] + 2, f'{size}: {n["field"]} {s!r} is wider than its box'
-            x = n['x'] + (n['w'] - f.getlength(s)) / 2 if n.get('align') == 'center' else n['x']
-            d.text((x, n['y']), s, font=f, fill=0)
+            if n['type'] == 'image':
+                img = snap['images'][n['value']]
+                assert img is not None, f'{size}: no picture {n["value"]}'
+                pic = IMAGES[img['key']]
+                assert pic.size == (n['w'], n['h']), (size, pic.size, n)
+                im.paste(pic, (n['x'], n['y']))
+            elif n['type'] == 'text':
+                s = str(snap[n['field']])
+                f = ImageFont.truetype(FONT, STYLE[n['style']])
+                assert f.getlength(s) <= n['w'] + 2, f'{size}: {n["field"]} {s!r} is wider than its box'
+                d.text((n['x'], n['y']), s, font=f, fill=0)
         shots[size] = im
         im.save(os.path.join(OUT, f'widget-{size}.png'))
     sheet = Image.new('L', (440 + 212 + 60, 212 + 440 + 60), 236)
@@ -244,7 +255,7 @@ def main():
     data = json.load(open(sys.argv[1])) if len(sys.argv) > 1 else sample(now.date())
     body = json.dumps(data)
     os.makedirs(OUT, exist_ok=True)
-    png = render_png(data)
+    png = {v: render_png(data, v) for v in ('screen', '1x1', '2x1', '2x2')}
 
     # the app: nothing saved yet, so it asks; the answer draws the grid
     lua, host = runtime('index.lua', data, now)
@@ -258,6 +269,7 @@ def main():
     texts = [c[4] for c in g.rec.values() if c[1] == 'text']
     assert any(c[1] == 'image' for c in g.rec.values()), 'the picture was not drawn'
     assert host.widget is not None and host.widget['id'] == 'writing', 'widget not published'
+    assert host.widget['snap']['note'] == '', 'a picture was missing'
     paint_widgets(host.widget['snap'])
     print('app draw calls:', n)
 

@@ -108,13 +108,15 @@ export function model(p) {
 
 export const PITCH = 16, CELL = 14;
 
-export function cell(c, x, y, l, isToday) {
-  if (l === 0) c.frame(x, y, CELL, CELL, INK.light);
-  else if (l === 1) c.rect(x, y, CELL, CELL, INK.light);
-  else if (l === 2) c.rect(x, y, CELL, CELL, INK.dark);
-  else if (l === 3) c.checker(x, y, CELL, CELL, INK.dark);
-  else c.rect(x, y, CELL, CELL, INK.black);
-  if (isToday) c.frame(x - 2, y - 2, CELL + 4, CELL + 4, INK.black);
+export function cell(c, x, y, l, isToday, size = CELL) {
+  if (l === 0) c.frame(x, y, size, size, INK.light);
+  else if (l === 1) c.rect(x, y, size, size, INK.light);
+  else if (l === 2) c.rect(x, y, size, size, INK.dark);
+  else if (l === 3) c.checker(x, y, size, size, INK.dark);
+  else c.rect(x, y, size, size, INK.black);
+  // rounded corners, as the page's squares have: the corner pixels back to paper
+  if (size >= 10) for (const [cx, cy] of [[x, y], [x + size - 1, y], [x, y + size - 1], [x + size - 1, y + size - 1]]) c.rect(cx, cy, 1, 1, INK.white);
+  if (isToday) c.frame(x - 2, y - 2, size + 4, size + 4, INK.black);
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -177,6 +179,63 @@ export function screen(M) {
   return c;
 }
 
+/* ---------- the Desk widgets ---------- */
+
+// The picture each widget size shows, inside the frame the reader draws around it
+// (x4/progress/writing_*.json place them). Sizes from the reader's widget cells:
+// 1x1 212 x 212, 2x1 440 x 204, 2x2 440 x 440.
+export const WIDGETS = { "1x1": [188, 188], "2x1": [416, 188], "2x2": [416, 416] };
+
+/** The last `weeks` weeks, this one at the right, Monday on top, centred in width w. */
+function recent(c, M, weeks, x, y, w, pitch, size) {
+  const span = weeks * pitch - (pitch - size);
+  const x0 = x + Math.floor((w - span) / 2);
+  const first = monday(M.todayNum) - (weeks - 1) * 7;
+  for (let col = 0; col < weeks; col++) for (let r = 0; r < 7; r++) {
+    const z = first + col * 7 + r;
+    cell(c, x0 + col * pitch, y + r * pitch, level(M.on(z)), z === M.todayNum, size);
+  }
+  return y + 7 * pitch - (pitch - size);
+}
+
+const weeksIn = (w, pitch, size) => Math.floor((w + pitch - size) / pitch);
+
+export function widget(M, size) {
+  const [w, h] = WIDGETS[size];
+  const c = new Canvas(w, h);
+  const streak = `${num(M.streak)}-day streak`;
+  if (size === "1x1") {
+    text(c, "fig", 0, 30, num(M.week));
+    text(c, "small", 0, 50, "words this week", INK.dark);
+    text(c, "small", 0, 70, streak, INK.dark);
+    const pitch = 16, cs = 13;
+    recent(c, M, weeksIn(w, pitch, cs), 0, h - 7 * pitch + (pitch - cs), w, pitch, cs);
+  } else if (size === "2x1") {
+    text(c, "head", 0, 24, `${num(M.week)} words this week`);
+    text(c, "text", w - measure("text", streak), 24, streak, INK.dark);
+    const pitch = 20, cs = 17;
+    recent(c, M, weeksIn(w, pitch, cs), 0, 44, w, pitch, cs);
+  } else {
+    text(c, "small", 0, 16, `Words written in ${M.year}`, INK.dark);
+    text(c, "big", -2, 72, num(M.words));
+    let x = 0;
+    for (const [n, word] of [[M.readings, "reading"], [M.essays, "essay"], [M.videos, "video"]]) {
+      x = text(c, "small", x, 100, plural(n, word), INK.dark) + 16;
+    }
+    c.rect(0, 116, w, 1, INK.light);
+    text(c, "head", 0, 150, `${num(M.week)} words this week`);
+    text(c, "text", w - measure("text", streak), 150, streak, INK.dark);
+    const pitch = 24, cs = 20;
+    const bottom = recent(c, M, weeksIn(w, pitch, cs), 0, 170, w, pitch, cs);
+    let lx = text(c, "small", 0, bottom + 30, "Less", INK.dark) + 8;
+    for (let l = 0; l <= 4; l++) cell(c, lx + l * 18, bottom + 18, l, false, 13);
+    text(c, "small", lx + 5 * 18 + 4, bottom + 30, "More", INK.dark);
+    const t = `Today ${plural(M.todayWords, "word")}`;
+    text(c, "small", w - measure("small", t), bottom + 30, t, INK.dark);
+  }
+  return c;
+}
+
 /* ---------- PNG ---------- */
 
 const CRC = new Uint32Array(256).map((_, n) => {
@@ -219,6 +278,8 @@ export async function png(c) {
   return out;
 }
 
-export async function progressPng(p) {
-  return png(screen(model(p)));
+/** view: "screen" (the app and lock screen) or a widget size, "1x1", "2x1", "2x2". */
+export async function progressPng(p, view = "screen") {
+  const M = model(p);
+  return png(WIDGETS[view] ? widget(M, view) : screen(M));
 }
