@@ -62,7 +62,7 @@ local function toggle_lock()
 end
 
 local function buttons()
-  return { busy and 'Updating...' or 'Refresh', lock_on() and 'Lock screen: on' or 'Use as lock screen' }
+  return { busy and 'Updating...' or 'Refresh', lock_on() and 'Lock screen: on' or 'Set lock screen' }
 end
 
 local function button_rect(k, n)
@@ -91,8 +91,10 @@ function on_draw(c, g)
       local x, y, bw, bh = button_rect(k, #bs)
       g:rect(x, y, bw, bh)
       g:rect(x + 1, y + 1, bw - 2, bh - 2)
-      local tw = P.measure(label, 'medium')
-      g:text(x + (bw - tw) // 2, y + (bh - 24) // 2, label, { font = ctx.fonts.medium })
+      -- a label too wide for its button (with 16px each side) drops to the small font
+      local face = P.measure(label, 'medium') <= bw - 32 and 'medium' or 'small'
+      local tw = P.measure(label, face)
+      g:text(x + (bw - tw) // 2, y + (bh - (face == 'medium' and 24 or 18)) // 2, label, { font = ctx.fonts[face] })
     end
   end)
   if not ok then pcall(function() g:text(8, H - 24, 'draw error: ' .. tostring(e):sub(1, 40)) end) end

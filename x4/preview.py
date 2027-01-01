@@ -275,7 +275,7 @@ def main():
     paint_widgets(host.widget['snap'])
     print('app draw calls:', n)
 
-    # a tap on "Use as lock screen" sets it
+    # a tap on "Set lock screen" sets it
     g.on_input(g.ctx, lua.table_from({'type': 'pointer', 'phase': 'up', 'x': 360, 'y': 750}))
     assert g.ctx.lockscreen['def'] is True
 
