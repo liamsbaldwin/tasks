@@ -271,7 +271,7 @@ def main():
     assert any(c[1] == 'image' for c in g.rec.values()), 'the picture was not drawn'
     assert host.widget is not None and host.widget['id'] == 'writing', 'widget not published'
     assert host.widget['snap']['note'] == '', 'a picture was missing'
-    assert 'Desk widget ready: 1x1 2x1 2x2' in str(lua.eval('__TEST.api.status()')), 'desk status not shown'
+    assert lua.eval('__TEST.api.status()') is None, 'a line shown though the desk widget updated'
     paint_widgets(host.widget['snap'])
     print('app draw calls:', n)
 
