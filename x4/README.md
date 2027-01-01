@@ -39,11 +39,16 @@ the firmware, so a future firmware could refuse it until it is rebuilt.
 4. Once: **Settings → About**, tap **Model** ten times quickly. The drawer (≡) gets an **Ink App** row.
 5. **≡ → Ink App → Marginalia** (Wi-Fi on), then **Use as lock screen** and confirm.
    **Settings → Display → Off wallpaper** must be on **Default**.
-6. Optional: on the Desk home screen, add the **Writing** widget in any of its three sizes
-   (pictures: [dist/widgets.png](dist/widgets.png)). It updates whenever the app or the lock
-   screen runs, so hourly once the lock screen is on.
+6. Optional: the **Writing** desk widget, in any of its three sizes (pictures:
+   [dist/widgets.png](dist/widgets.png)). The reader has no widget picker; the XTEINK phone
+   app's Dynamic Desk editor places widgets. Open Marginalia once and tap **Refresh**: the line
+   above the buttons says **Desk widget ready: 1x1 2x1 2x2** when the reader has it. Then turn on
+   **Settings → Network → Interconnect** on the reader, pair it in the phone app under
+   **Nearby Devices**, open the reader's desktop editor there, choose a Customizable layout and
+   add **Writing** (listed under Marginalia). It updates whenever the app or the lock screen
+   runs, so hourly once the lock screen is on.
    - **1x1**: this week, the streak, the last 11 weeks.
-   - **2x1**, the wide one: this week, the streak, the last 20 weeks, centred.
+   - **2x1**, the wide one: this week, the streak, the last 20 weeks.
    - **2x2**: the year with readings, essays and videos, this week, the streak, the last 17
      weeks, the legend and today.
 
