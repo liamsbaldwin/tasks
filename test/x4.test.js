@@ -22,8 +22,9 @@ test("index.lua and lockscreen.lua are bundled from the current sources", () => 
   }
 });
 
-test("the Studio zip was built from the current sources", () => {
+test("the SD card package and the Studio zip were built from the current sources", () => {
   assert.ok(existsSync(X4 + "dist/marginalia-studio.zip"));
+  assert.equal(readFileSync(X4 + "dist/marginalia.xtapp").subarray(0, 4).toString(), "XTAP");
   const built = JSON.parse(readFileSync(X4 + "dist/marginalia.sources", "utf8"));
   for (const [name, hash] of Object.entries(built)) {
     assert.equal(sha("progress/" + name), hash, `x4/progress/${name} changed since the zip was built: run python -I x4/export.py`);

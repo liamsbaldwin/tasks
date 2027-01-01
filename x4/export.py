@@ -1,4 +1,9 @@
-"""Build the X4 Pro app for Xteink's own XTApp Studio (https://xtapp-ai.xteink.cc): bundle its Lua
+"""Build the X4 Pro app, two ways. x4/dist/marginalia.xtapp is the SD card package: copy it to
+the card, install it from All Files. It is encrypted for the public key the community read out of
+XT Licorice (unofficial; tools/xtpack.py, MIT, from omer-faruq-xteink/touch-licorice-apps), and
+carries everything: the lock screen that fetches hourly and the Desk widget.
+
+And for Xteink's own XTApp Studio (https://xtapp-ai.xteink.cc): bundle its Lua
 (x4/bundle.mjs), check it off the device (x4/preview.py), and write x4/dist/marginalia-studio.zip,
 a Studio project backup. In Studio: More (...) > Import backup, then install it on the reader the
 way Studio offers (its install code). `npm run bundle` copies the zip to the site as
@@ -16,7 +21,7 @@ omer-faruq-xteink/touch-licorice-apps project documents it in tools/store_export
 The store's API is narrower than the sideloaded one: no widgets, and a lock screen with no network.
 Code between "-- store: cut" and "-- store: end" is left out of this build.
 
-  pip install lupa pillow
+  pip install lupa pillow cryptography
   python -I x4/export.py
 """
 import hashlib, io, json, os, re, struct, subprocess, sys, zipfile
@@ -29,7 +34,8 @@ DIST = os.path.join(HERE, 'dist')
 ZIP = os.path.join(DIST, 'marginalia-studio.zip')
 
 # what the zip is made of; test/x4.test.js hashes the same list
-SOURCES = ['manifest.json', 'src/grid.lua', 'src/app.lua', 'src/lock.lua', 'icon.png']
+SOURCES = ['manifest.json', 'src/grid.lua', 'src/app.lua', 'src/lock.lua', 'icon.png', 'today_2x1.json', 'today_2x2.json']
+XTAPP = os.path.join(DIST, 'marginalia.xtapp')
 STORE_API = '2.8'      # 2.4 net:keep_wifi, 2.8 lockscreen:clear_default
 STORE_CUT = re.compile(r'^[ \t]*-- store: cut.*?^[ \t]*-- store: end[^\n]*\n', re.M | re.S)
 FIELDS = ('api', 'app_id', 'display_name', 'version', 'author', 'description', 'entry', 'requires',
@@ -106,6 +112,10 @@ def main():
     with zipfile.ZipFile(ZIP, 'w', zipfile.ZIP_DEFLATED) as z:
         for name in sorted(files):
             z.writestr(zipfile.ZipInfo(name, STAMP), files[name], zipfile.ZIP_DEFLATED)
+    # the SD card package: the whole app, lock screen fetching and Desk widget included
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import xtpack
+    xtpack.pack(APP, XTAPP)
     hashes = {n: hashlib.sha256(open(os.path.join(APP, n), 'rb').read()).hexdigest() for n in SOURCES}
     with open(os.path.join(DIST, 'marginalia.sources'), 'w') as f:
         json.dump(hashes, f, indent=2, sort_keys=True)
