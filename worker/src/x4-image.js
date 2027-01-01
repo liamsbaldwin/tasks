@@ -135,7 +135,7 @@ export const PITCH = 16, CELL = 14;
 // Desk draws its grey squares as fine dots, so these are drawn the same way and cannot be lost.
 // Empty: a dashed outline. Then an outline filled with light, mid and dark dots, then solid.
 export function cell(c, x, y, l, isToday, size = CELL) {
-  if (l === 0) c.dashed(x, y, size, size);
+  if (l === 0) c.dashed(x + 1, y + 1, size - 2, size - 2);   // inset, so empty days keep apart
   else if (l < 4) { c.frame(x, y, size, size, INK.black); c.dots(x + 2, y + 2, size - 4, size - 4, l); }
   else c.rect(x, y, size, size, INK.black);
   // rounded corners, as the page's squares have: the corner pixels back to paper
