@@ -13,6 +13,10 @@ local P = {}
 
 P.SITE = 'https://marginalia.liambwin02.workers.dev'
 P.URL = P.SITE .. '/api/progress?tz=auto'     -- auto: the zone of Liam's latest edit
+-- the same counts drawn by the Worker in the site's shading and typefaces (worker/src/x4-image.js),
+-- 480 x 600; the Lua drawing below is what shows if the picture is missing or will not decode
+P.PNG_URL = P.SITE .. '/api/progress.png?tz=auto'
+P.PNG_H = 600
 P.STEPS = { 250, 500, 1000, 2000 }
 P.W, P.H = 480, 800
 
@@ -100,7 +104,7 @@ function P.model(data, clock)
   if on(z) == 0 then z = z - 1 end
   while on(z) > 0 do streak = streak + 1; z = z - 1 end
   return {
-    days = days, today = today, year = year, on = on,
+    days = days, today = today, year = year, on = on, same = same,
     words = same and (tonumber(data.words) or 0) or 0,
     readings = same and (tonumber(data.readings) or 0) or 0,
     essays = same and (tonumber(data.essays) or 0) or 0,
@@ -239,6 +243,25 @@ function P.draw(g, M)
   return y + 18 + #rows * 44
 end
 
+-- the saved picture, decoded, or nil (then the caller draws with P.draw)
+function P.image()
+  local bytes = P.read('progress.png')
+  if not bytes then return nil end
+  local ok, img = pcall(function() return ctx.image:decode(bytes) end)
+  if ok and img and tonumber(img.width) == P.W then return img end
+  return nil
+end
+
+-- the grid screen from the top edge y: the Worker's picture when there is one, else drawn here.
+-- M (the counts) still decides the year: a picture from last year is not shown on New Year's Day.
+function P.screen(g, M, y, img)
+  if img and M.same then
+    local ok = pcall(function() g:image(img, 0, y) end)
+    if ok then return y + P.PNG_H end
+  end
+  return P.draw(g, M)
+end
+
 -- "Updated 14:05", "Updated yesterday 22:10", "Updated 3 days ago", by the reader's clock
 function P.stamp(fetched, now)
   if not (fetched and now and now.epoch and now.local_sec) then return '' end
@@ -295,7 +318,20 @@ function P.fetch(done)
         P.write('progress.json', resp.body)
         local now = P.clock()
         if now and now.epoch then P.write('fetched.txt', tostring(now.epoch)) end
-        done(data, nil)
+        -- then the picture; the counts are good whether or not it comes
+        local okp, job2 = pcall(function()
+          return ctx.net:request({ url = P.PNG_URL, method = 'GET', timeout_ms = 30000 }, function(c2, r2)
+            pcall(function()
+              local code2 = type(r2) == 'table' and (tonumber(r2.status) or tonumber(r2.code)) or nil
+              if type(r2) == 'table' and type(r2.body) == 'string' and (not code2 or code2 < 400)
+                 and r2.body:sub(2, 4) == 'PNG' then
+                P.write('progress.png', r2.body)
+              end
+            end)
+            done(data, nil)
+          end)
+        end)
+        if not (okp and job2 ~= nil) then done(data, nil) end
       end)
       if not okh then done(nil, tostring(err)) end
     end)
@@ -317,20 +353,50 @@ function P.short(n)
   return tostring(n)
 end
 
+-- The widgets' grid. A widget is drawn by the system from text fields, so the grid is set in
+-- type: a shade character a day, Monday on the top row, a column a week, as on the page.
+-- One character family, so every day is the same width and the columns line up: light shade
+-- for an empty day (the page's pale square), then medium, dark, full. The page's top two
+-- shades (1,000 and 2,000 words) share the full block: there are only four shade characters.
+P.SHADES = { [0] = '░', '▒', '▓', '█', '█' }
+P.WIDGET_WEEKS = { ['1x1'] = 5, ['2x1'] = 11, ['2x2'] = 11 }
+
+function P.glyph_rows(M, weeks)
+  local first = P.monday(M.today) - (weeks - 1) * 7
+  local rows = {}
+  for r = 0, 6 do
+    local cells = {}
+    for c = 0, weeks - 1 do
+      local z = first + c * 7 + r
+      local ch = z <= M.today and P.SHADES[P.level(M.on(z))] or P.SHADES[0]
+      cells[#cells + 1] = ch .. ch                     -- two half-width blocks: a square day
+    end
+    rows[r + 1] = table.concat(cells, ' ')
+  end
+  return rows
+end
+
 function P.widget_fields(M, updated)
   local f = {
     year = 'Writing in ' .. M.year,
     words = plural(M.words, 'word'),
     today = plural(M.today_words, 'word'),
     today_tag = 'written today',
-    week = P.num(M.week) .. ' words this week',
+    week = P.num(M.week) .. ' words this week · ' .. plural(M.today_words, 'word') .. ' today',
     week_short = P.num(M.week) .. ' this week',
     streak = plural(M.streak, 'day') .. ' in a row',
     yearline = P.num(M.words) .. ' in ' .. M.year .. (M.streak > 1 and (' · ' .. M.streak .. '-day streak') or ''),
     figs = plural(M.readings, 'reading') .. ' · ' .. plural(M.essays, 'essay') .. ' · ' .. plural(M.videos, 'video'),
-    today_line = 'Today: ' .. plural(M.today_words, 'word'),
+    today_line = P.num(M.today_words) .. ' today',
     updated = updated or '',
   }
+  for size, weeks in pairs(P.WIDGET_WEEKS) do
+    for r, row in ipairs(P.glyph_rows(M, weeks)) do f['g' .. size:gsub('x', '') .. '_' .. r] = row end
+  end
+  f.streak_big = M.streak == 1 and '1-day streak' or (P.num(M.streak) .. '-day streak')
+  local sw = {}
+  for l = 0, 3 do sw[#sw + 1] = P.SHADES[l] .. P.SHADES[l] end
+  f.legend = 'Less ' .. table.concat(sw, ' ') .. ' More'
   local mon = P.monday(M.today)
   for i = 1, 7 do
     local z = mon + i - 1

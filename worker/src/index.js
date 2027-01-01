@@ -8,6 +8,7 @@
  *   GET  /api/fetch?url= fetch a bibliographic record on the page's behalf
  *   GET  /api/events     the edit history kept beside the notebook (history.js)
  *   GET  /api/progress   the Progress page's counts, open without the key (progress.js)
+ *   GET  /api/progress.png  the same, drawn for the X4 Pro's e-ink screen (x4-image.js)
  *   POST /api/add        one source, idea or note, for the Share menu and shortcuts (add.js)
  *   GET  /api/ideas      the idea names, for the shortcut's "Which idea?" menu (add.js)
  *
@@ -24,6 +25,7 @@
 
 import * as history from "./history.js";
 import { progress } from "./progress.js";
+import { progressPng } from "./x4-image.js";
 import * as quick from "./add.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -170,6 +172,15 @@ export default {
     if (url.pathname === "/api/progress" && request.method === "GET") {
       try {
         return json(await progress(env, url), 200, { "cache-control": "public, max-age=300" });
+      } catch (err) {
+        return json({ error: String(err && err.message || err) }, 502);
+      }
+    }
+
+    if (url.pathname === "/api/progress.png" && request.method === "GET") {
+      try {
+        const bytes = await progressPng(await progress(env, url));
+        return new Response(bytes, { headers: { "content-type": "image/png", "cache-control": "public, max-age=300" } });
       } catch (err) {
         return json({ error: String(err && err.message || err) }, 502);
       }
