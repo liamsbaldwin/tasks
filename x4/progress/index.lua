@@ -357,11 +357,11 @@ end
 
 -- The widgets' grid. A widget is drawn by the system from text fields, so the grid is set in
 -- type: a shade character a day, Monday on the top row, a column a week, as on the page.
--- One character family, so every day is the same width and the columns line up: light shade
--- for an empty day (the page's pale square), then medium, dark, full. The page's top two
--- shades (1,000 and 2,000 words) share the full block: there are only four shade characters.
-P.SHADES = { [0] = '░', '▒', '▓', '█', '█' }
-P.WIDGET_WEEKS = { ['1x1'] = 5, ['2x1'] = 11, ['2x2'] = 11 }
+-- A widget's text has one colour, black, and no greys (the reader draws widgets itself, from
+-- text fields), so a day is a solid square or an empty one: filled from 250 words, the page's
+-- first shade. One glyph pair of the same width, so the columns line up.
+P.SHADES = { [0] = '□', '■', '■', '■', '■' }
+P.WIDGET_WEEKS = { ['1x1'] = 8, ['2x1'] = 18, ['2x2'] = 18 }
 
 function P.glyph_rows(M, weeks)
   local first = P.monday(M.today) - (weeks - 1) * 7
@@ -371,7 +371,7 @@ function P.glyph_rows(M, weeks)
     for c = 0, weeks - 1 do
       local z = first + c * 7 + r
       local ch = z <= M.today and P.SHADES[P.level(M.on(z))] or P.SHADES[0]
-      cells[#cells + 1] = ch .. ch                     -- two half-width blocks: a square day
+      cells[#cells + 1] = ch
     end
     rows[r + 1] = table.concat(cells, ' ')
   end
@@ -396,9 +396,7 @@ function P.widget_fields(M, updated)
     for r, row in ipairs(P.glyph_rows(M, weeks)) do f['g' .. size:gsub('x', '') .. '_' .. r] = row end
   end
   f.streak_big = M.streak == 1 and '1-day streak' or (P.num(M.streak) .. '-day streak')
-  local sw = {}
-  for l = 0, 3 do sw[#sw + 1] = P.SHADES[l] .. P.SHADES[l] end
-  f.legend = 'Less ' .. table.concat(sw, ' ') .. ' More'
+  f.legend = P.SHADES[0] .. ' under 250 words   ' .. P.SHADES[1] .. ' 250 or more'
   local mon = P.monday(M.today)
   for i = 1, 7 do
     local z = mon + i - 1
