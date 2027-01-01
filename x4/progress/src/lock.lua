@@ -50,7 +50,7 @@ function on_draw(c, g)
       return
     end
     P.draw(g, M)
-    P.publish_widget(M)
+    P.publish_widget(M, P.stamp(at, P.clock()))
     g:text(24, P.H - 44, P.stamp(at, P.clock()), { font = ctx.fonts.small })
   end)
   if not ok then pcall(function() g:text(10, 760, 'lock error: ' .. tostring(err):sub(1, 40)) end) end

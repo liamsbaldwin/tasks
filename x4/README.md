@@ -29,8 +29,12 @@ the firmware, so a future firmware could refuse it until it is rebuilt.
 4. Once: **Settings → About**, tap **Model** ten times quickly. The drawer (≡) gets an **Ink App** row.
 5. **≡ → Ink App → Marginalia** (Wi-Fi on), then **Use as lock screen** and confirm.
    **Settings → Display → Off wallpaper** must be on **Default**.
-6. Optional: add the **Writing** widget to the Desk home screen (today, this week, the year, the
-   streak; it updates when the app or the lock screen runs).
+6. Optional: on the Desk home screen, add the **Writing** widget in any of its three sizes
+   (pictures: [dist/widgets.png](dist/widgets.png)). It updates whenever the app or the lock
+   screen runs, so hourly once the lock screen is on.
+   - **1x1**: today's words, the streak, the week.
+   - **2x1**, the wide one: this week day by day (today marked •), the year and the streak.
+   - **2x2**: the year with readings, essays and videos, the week day by day, today and the streak.
 
 The lock screen then fetches fresh counts every hour while the reader sleeps.
 

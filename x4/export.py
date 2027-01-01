@@ -34,7 +34,7 @@ DIST = os.path.join(HERE, 'dist')
 ZIP = os.path.join(DIST, 'marginalia-studio.zip')
 
 # what the zip is made of; test/x4.test.js hashes the same list
-SOURCES = ['manifest.json', 'src/grid.lua', 'src/app.lua', 'src/lock.lua', 'icon.png', 'today_2x1.json', 'today_2x2.json']
+SOURCES = ['manifest.json', 'src/grid.lua', 'src/app.lua', 'src/lock.lua', 'icon.png', 'writing_1x1.json', 'writing_2x1.json', 'writing_2x2.json']
 XTAPP = os.path.join(DIST, 'marginalia.xtapp')
 STORE_API = '2.8'      # 2.4 net:keep_wifi, 2.8 lockscreen:clear_default
 STORE_CUT = re.compile(r'^[ \t]*-- store: cut.*?^[ \t]*-- store: end[^\n]*\n', re.M | re.S)

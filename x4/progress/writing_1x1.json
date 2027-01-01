@@ -1,0 +1,48 @@
+{
+ "frame": true,
+ "nodes": [
+  {
+   "type": "text",
+   "x": 16,
+   "y": 16,
+   "w": 180,
+   "h": 34,
+   "style": "label",
+   "field": "today"
+  },
+  {
+   "type": "text",
+   "x": 16,
+   "y": 52,
+   "w": 180,
+   "h": 24,
+   "style": "caption",
+   "field": "today_tag"
+  },
+  {
+   "type": "line",
+   "x": 16,
+   "y": 104,
+   "w": 180,
+   "h": 1
+  },
+  {
+   "type": "text",
+   "x": 16,
+   "y": 122,
+   "w": 180,
+   "h": 24,
+   "style": "caption",
+   "field": "streak"
+  },
+  {
+   "type": "text",
+   "x": 16,
+   "y": 160,
+   "w": 180,
+   "h": 24,
+   "style": "caption",
+   "field": "week_short"
+  }
+ ]
+}
