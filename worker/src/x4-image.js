@@ -6,12 +6,12 @@
  *
  * Laid out as the iPhone widget's largest size, adjusted for a 480 px wide e-ink screen: the
  * year's words in Newsreader, the year as January to June over July to December, the legend,
- * then the streak, this week and today. E-ink shows four greys, so the page's four blues become
- * light grey, dark grey, dark grey mixed with black, and black; an empty day is an outlined
- * square, as the page's pale one is. Today has a ring.
+ * then the streak, this week and today. The page's four blues become light, mid and dark dots
+ * and solid black; an empty day is a dashed square, as on the reader's own widgets. Today has a
+ * ring.
  *
- * The picture is an 8-bit greyscale PNG holding only the four levels the panel can show, so
- * nothing is left to the reader's own dithering. Text is set from bitmaps of the site's fonts
+ * Every pixel is black or white, with greys drawn as fine dot patterns the way the reader's own
+ * Desk widgets draw theirs, so nothing depends on how the reader shows a grey pixel. Text is set from bitmaps of the site's fonts
  * (x4-glyphs.js, made by x4/glyphs.py), since a Worker has no font rasteriser.
  */
 import { FACES } from "./x4-glyphs.js";
@@ -31,12 +31,19 @@ export class Canvas {
     this.rect(x, y, w, 1, v); this.rect(x, y + h - 1, w, 1, v);
     this.rect(x, y, 1, h, v); this.rect(x + w - 1, y, 1, h, v);
   }
-  // half black, half `v`, in a checker: reads as a shade between the two
-  checker(x, y, w, h, v) {
+  // a grey as the reader's own widgets draw one: a fine pattern of black dots, one screen pixel
+  // each. n of every 4 pixels black (2x2 ordered dither): 1 light, 2 mid, 3 dark.
+  dots(x, y, w, h, n) {
+    const ORDER = [[0, 2], [3, 1]];
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const X = x + i, Y = y + j;
-      if (X >= 0 && Y >= 0 && X < this.w && Y < this.h) this.px[Y * this.w + X] = (i + j) % 2 ? v : INK.black;
+      if (X >= 0 && Y >= 0 && X < this.w && Y < this.h && ORDER[Y & 1][X & 1] < n) this.px[Y * this.w + X] = INK.black;
     }
+  }
+  // a dashed outline, as the reader draws an empty day
+  dashed(x, y, w, h) {
+    for (let i = 0; i < w; i++) if ((i >> 1) % 2 === 0) { this.rect(x + i, y, 1, 1, INK.black); this.rect(x + i, y + h - 1, 1, 1, INK.black); }
+    for (let j = 0; j < h; j++) if ((j >> 1) % 2 === 0) { this.rect(x, y + j, 1, 1, INK.black); this.rect(x + w - 1, y + j, 1, 1, INK.black); }
   }
 }
 
@@ -61,6 +68,24 @@ export function measure(face, s) {
   return Math.round(w);
 }
 
+/** The first and last columns a string inks, counted from its pen position. */
+export function inkSpan(face, s) {
+  let pen = 0, lo = Infinity, hi = -Infinity;
+  for (const ch of String(s)) {
+    const g = glyph(face, ch);
+    if (!g) continue;
+    const gx = Math.round(pen) + g.x0;
+    for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) {
+      if (g.ink[j * g.w + i] >= 2) { lo = Math.min(lo, gx + i); hi = Math.max(hi, gx + i); }
+    }
+    pen += g.adv;
+  }
+  return lo <= hi ? [lo, hi] : [0, 0];
+}
+/** Text whose ink starts exactly at x, or (right) ends exactly at column x. */
+const textAt = (c, face, x, y, s, right = false) =>
+  text(c, face, right ? x - inkSpan(face, s)[1] : x - inkSpan(face, s)[0], y, s);
+
 /** Text with its baseline at y, in ink `v` (black by default); returns the right edge. */
 export function text(c, face, x, y, s, v = INK.black) {
   let pen = x;
@@ -74,10 +99,8 @@ export function text(c, face, x, y, s, v = INK.black) {
       const X = gx + i, Y = gy + j;
       if (X < 0 || Y < 0 || X >= c.w || Y >= c.h) continue;
       // ink over paper: a glyph's edge pixels take the shade between the paper and the ink
-      const shade = Math.round(255 - (a / 3) * (255 - v));
-      const snapped = shade > 212 ? 255 : shade > 127 ? INK.light : shade > 42 ? INK.dark : INK.black;
-      const k = Y * c.w + X;
-      if (snapped < c.px[k]) c.px[k] = snapped;
+      // black or white only: an edge pixel half covered or more is ink
+      if (a >= 2) c.px[Y * c.w + X] = INK.black;
     }
     pen += g.adv;
   }
@@ -108,11 +131,12 @@ export function model(p) {
 
 export const PITCH = 16, CELL = 14;
 
+// Every pixel black or white, as the reader's own widgets are: its panel may show greys, but the
+// Desk draws its grey squares as fine dots, so these are drawn the same way and cannot be lost.
+// Empty: a dashed outline. Then an outline filled with light, mid and dark dots, then solid.
 export function cell(c, x, y, l, isToday, size = CELL) {
-  if (l === 0) c.frame(x, y, size, size, INK.light);
-  else if (l === 1) c.rect(x, y, size, size, INK.light);
-  else if (l === 2) c.rect(x, y, size, size, INK.dark);
-  else if (l === 3) c.checker(x, y, size, size, INK.dark);
+  if (l === 0) c.dashed(x, y, size, size);
+  else if (l < 4) { c.frame(x, y, size, size, INK.black); c.dots(x + 2, y + 2, size - 4, size - 4, l); }
   else c.rect(x, y, size, size, INK.black);
   // rounded corners, as the page's squares have: the corner pixels back to paper
   if (size >= 10) for (const [cx, cy] of [[x, y], [x + size - 1, y], [x, y + size - 1], [x + size - 1, y + size - 1]]) c.rect(cx, cy, 1, 1, INK.white);
@@ -168,7 +192,7 @@ export function screen(M) {
 
   // the figures, as the page sets them: a number in Newsreader, a small capital label
   y += 24;
-  c.rect(X0, y, W - 2 * X0, 1, INK.light);
+  c.dots(X0, y, W - 2 * X0, 1, 2);
   const figs = [[M.streak, "DAY STREAK"], [M.week, "THIS WEEK"], [M.todayWords, "TODAY"]];
   const colW = (W - 2 * X0) / figs.length;
   figs.forEach(([v, label], i) => {
@@ -186,14 +210,14 @@ export function screen(M) {
 // 1x1 212 x 212, 2x1 440 x 204, 2x2 440 x 440.
 export const WIDGETS = { "1x1": [188, 188], "2x1": [416, 188], "2x2": [416, 416] };
 
-/** The last `weeks` weeks, this one at the right, Monday on top, centred in width w. */
+/** The last `weeks` weeks, this one at the right, Monday on top. The columns are spread to fill
+ *  width w exactly, so the grid's left and right edges line up with the text above it. */
 function recent(c, M, weeks, x, y, w, pitch, size) {
-  const span = weeks * pitch - (pitch - size);
-  const x0 = x + Math.floor((w - span) / 2);
+  const colX = col => x + Math.round(col * (w - size) / Math.max(1, weeks - 1));
   const first = monday(M.todayNum) - (weeks - 1) * 7;
   for (let col = 0; col < weeks; col++) for (let r = 0; r < 7; r++) {
     const z = first + col * 7 + r;
-    cell(c, x0 + col * pitch, y + r * pitch, level(M.on(z)), z === M.todayNum, size);
+    cell(c, colX(col), y + r * pitch, level(M.on(z)), z === M.todayNum, size);
   }
   return y + 7 * pitch - (pitch - size);
 }
@@ -205,33 +229,33 @@ export function widget(M, size) {
   const c = new Canvas(w, h);
   const streak = `${num(M.streak)}-day streak`;
   if (size === "1x1") {
-    text(c, "fig", 0, 30, num(M.week));
-    text(c, "small", 0, 50, "words this week", INK.dark);
-    text(c, "small", 0, 70, streak, INK.dark);
+    textAt(c, "fig", 0, 30, num(M.week));
+    textAt(c, "small", 0, 50, "words this week");
+    textAt(c, "small", 0, 70, streak);
     const pitch = 16, cs = 13;
     recent(c, M, weeksIn(w, pitch, cs), 0, h - 7 * pitch + (pitch - cs), w, pitch, cs);
   } else if (size === "2x1") {
-    text(c, "head", 0, 24, `${num(M.week)} words this week`);
-    text(c, "text", w - measure("text", streak), 24, streak, INK.dark);
+    textAt(c, "head", 0, 24, `${num(M.week)} words this week`);
+    textAt(c, "text", w - 1, 24, streak, true);
     const pitch = 20, cs = 17;
     recent(c, M, weeksIn(w, pitch, cs), 0, 44, w, pitch, cs);
   } else {
-    text(c, "small", 0, 16, `Words written in ${M.year}`, INK.dark);
-    text(c, "big", -2, 72, num(M.words));
-    let x = 0;
+    textAt(c, "small", 0, 16, `Words written in ${M.year}`);
+    textAt(c, "big", 0, 72, num(M.words));
+    let x = -inkSpan("small", plural(M.readings, "reading"))[0];
     for (const [n, word] of [[M.readings, "reading"], [M.essays, "essay"], [M.videos, "video"]]) {
-      x = text(c, "small", x, 100, plural(n, word), INK.dark) + 16;
+      x = text(c, "small", x, 100, plural(n, word)) + 16;
     }
-    c.rect(0, 116, w, 1, INK.light);
-    text(c, "head", 0, 150, `${num(M.week)} words this week`);
-    text(c, "text", w - measure("text", streak), 150, streak, INK.dark);
+    c.dots(0, 116, w, 1, 2);
+    textAt(c, "head", 0, 150, `${num(M.week)} words this week`);
+    textAt(c, "text", w - 1, 150, streak, true);
     const pitch = 24, cs = 20;
     const bottom = recent(c, M, weeksIn(w, pitch, cs), 0, 170, w, pitch, cs);
-    let lx = text(c, "small", 0, bottom + 30, "Less", INK.dark) + 8;
+    let lx = textAt(c, "small", 0, bottom + 30, "Less") + 8;
     for (let l = 0; l <= 4; l++) cell(c, lx + l * 18, bottom + 18, l, false, 13);
     text(c, "small", lx + 5 * 18 + 4, bottom + 30, "More", INK.dark);
     const t = `Today ${plural(M.todayWords, "word")}`;
-    text(c, "small", w - measure("small", t), bottom + 30, t, INK.dark);
+    textAt(c, "small", w - 1, bottom + 30, t, true);
   }
   return c;
 }
