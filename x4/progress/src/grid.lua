@@ -303,23 +303,53 @@ function P.fetch(done)
   return ok and job ~= nil
 end
 
--- the Desk widget (Dynamic Desk, API 2.25): today's words, the week, the year
-function P.publish_widget(M)
+-- The Desk widget (Dynamic Desk, API 2.25), in the three sizes the firmware offers: 1x1 today,
+-- 2x1 (the wide one) this week day by day, 2x2 the year. The system draws it from the layout
+-- files (writing_*.json) and this snapshot of text fields; it is refreshed whenever the app or the
+-- lock screen runs, and marked stale at the reader's next midnight.
+local DAY_NAMES = { 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun' }
+
+-- a day's words in a narrow column: 940, 1.2k, 12k
+function P.short(n)
+  if n <= 0 then return '·' end
+  if n >= 10000 then return (n // 1000) .. 'k' end
+  if n >= 1000 then return (n // 1000) .. '.' .. (n % 1000 // 100) .. 'k' end
+  return tostring(n)
+end
+
+function P.widget_fields(M, updated)
+  local f = {
+    year = 'Writing in ' .. M.year,
+    words = plural(M.words, 'word'),
+    today = plural(M.today_words, 'word'),
+    today_tag = 'written today',
+    week = P.num(M.week) .. ' words this week',
+    week_short = P.num(M.week) .. ' this week',
+    streak = plural(M.streak, 'day') .. ' in a row',
+    yearline = P.num(M.words) .. ' in ' .. M.year .. (M.streak > 1 and (' · ' .. M.streak .. '-day streak') or ''),
+    figs = plural(M.readings, 'reading') .. ' · ' .. plural(M.essays, 'essay') .. ' · ' .. plural(M.videos, 'video'),
+    today_line = 'Today: ' .. plural(M.today_words, 'word'),
+    updated = updated or '',
+  }
+  local mon = P.monday(M.today)
+  for i = 1, 7 do
+    local z = mon + i - 1
+    f['d' .. i] = DAY_NAMES[i] .. (z == M.today and '•' or '')
+    f['w' .. i] = z <= M.today and P.short(M.on(z)) or ''
+  end
+  return f
+end
+
+function P.publish_widget(M, updated)
   -- store: cut (Xteink's store API has no widgets yet; export.py drops this block)
   if not M or not ctx.widget then return end
-  local mid = nil
+  local snap = { open = { page = 'main' } }
+  for k, v in pairs(P.widget_fields(M, updated)) do snap[k] = { text = v } end
   local now = P.clock()
   if now and now.epoch and now.local_sec then
-    mid = now.epoch - (now.local_sec % 86400) + 86400       -- the reader's next midnight
+    snap.expires_at = now.epoch - (now.local_sec % 86400) + 86400   -- "today" is stale after midnight
   end
-  local snap = {
-    title = { text = plural(M.today_words, 'word') .. ' today' },
-    text = { text = P.num(M.week) .. ' this week · ' .. P.num(M.words) .. ' in ' .. M.year ..
-                    (M.streak > 1 and (' · ' .. M.streak .. '-day streak') or '') },
-    open = { page = 'main' },
-  }
-  if mid then snap.expires_at = mid end                  -- "today" is stale after midnight
-  pcall(function() ctx.widget:publish('today', snap) end)
+  pcall(function() ctx.widget:publish('writing', snap) end)
   -- store: end
 end
 

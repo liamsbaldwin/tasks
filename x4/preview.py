@@ -166,6 +166,41 @@ def paint(lua, path):
     return n
 
 
+# the Desk widget's cells, as the layouts' own coordinates suggest (the firmware does not say)
+WIDGET_PX = {'1x1': (212, 212), '2x1': (440, 196), '2x2': (440, 440)}
+STYLE = {'label': 24, 'caption': 17}
+
+
+def paint_widgets(snap):
+    """Each layout filled with the snapshot's fields, as the system would draw it: one picture
+    each, and all three on one sheet (dist/widgets.png)."""
+    fields = {k: snap[k]['text'] for k in snap if k not in ('open', 'expires_at')}
+    shots = {}
+    for size, (w, h) in WIDGET_PX.items():
+        lay = json.load(open(os.path.join(APP, f'writing_{size}.json')))
+        assert len(lay['nodes']) <= 48 and len(json.dumps(lay)) <= 8192
+        im = Image.new('L', (w, h), 255)
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle([1, 1, w - 2, h - 2], radius=12, outline=0, width=2)
+        for n in lay['nodes']:
+            assert n['x'] + n['w'] <= w and n['y'] + n['h'] <= h, (size, n)
+            if n['type'] == 'line':
+                d.line([n['x'], n['y'], n['x'] + n['w'], n['y']], fill=0)
+                continue
+            assert n['field'] in fields, (size, n['field'])
+            f = ImageFont.truetype(FONT, STYLE[n['style']])
+            s = str(fields[n['field']])
+            assert f.getlength(s) <= n['w'] + 2, f'{size}: {n["field"]} {s!r} is wider than its box'
+            d.text((n['x'], n['y']), s, font=f, fill=0)
+        shots[size] = im
+        im.save(os.path.join(OUT, f'widget-{size}.png'))
+    sheet = Image.new('L', (440 + 212 + 60, 212 + 440 + 60), 236)
+    sheet.paste(shots['1x1'], (20, 20))
+    sheet.paste(shots['2x1'], (20 + 212 + 20, 28))
+    sheet.paste(shots['2x2'], (20, 20 + 212 + 20))
+    sheet.save(os.path.join(OUT, 'widgets.png'))
+
+
 def main():
     tz = datetime.timezone(datetime.timedelta(hours=-5))
     now = datetime.datetime(2026, 12, 31, 17, 40, tzinfo=tz)
@@ -185,8 +220,8 @@ def main():
     texts = [c[4] for c in g.rec.values() if c[1] == 'text']
     assert 'Words written in 2026' in texts, texts
     assert any('readings' in str(t) for t in texts), texts
-    assert host.widget is not None and host.widget['id'] == 'today', 'widget not published'
-    print('widget:', host.widget['snap']['title']['text'], '|', host.widget['snap']['text']['text'])
+    assert host.widget is not None and host.widget['id'] == 'writing', 'widget not published'
+    paint_widgets(host.widget['snap'])
     print('app draw calls:', n)
 
     # a tap on "Use as lock screen" sets it

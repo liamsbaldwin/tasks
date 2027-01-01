@@ -11,9 +11,9 @@ local ERR = nil
 
 local function redraw() pcall(function() ctx:invalidate() end) end
 
-local function rebuild(data)
+local function rebuild(data, at)
   M = P.model(data, P.clock())
-  P.publish_widget(M)
+  P.publish_widget(M, P.stamp(at, P.clock()))
 end
 
 local function refresh()
@@ -23,8 +23,8 @@ local function refresh()
   local sent = P.fetch(function(data, err)
     busy = false
     if data then
-      rebuild(data)
       fetched = tonumber(P.read('fetched.txt')) or fetched
+      rebuild(data, fetched)
       status = nil
     else
       status = 'Could not update: ' .. tostring(err):sub(1, 36)
@@ -126,7 +126,7 @@ end
 function on_load(c)
   local ok, e = pcall(function()
     local data, at = P.load()
-    if data then rebuild(data); fetched = at end
+    if data then fetched = at; rebuild(data, at) end
     refresh()
   end)
   if not ok then ERR = tostring(e) end

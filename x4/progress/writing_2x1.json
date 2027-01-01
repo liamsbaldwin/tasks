@@ -1,0 +1,156 @@
+{
+ "frame": true,
+ "nodes": [
+  {
+   "type": "text",
+   "x": 20,
+   "y": 14,
+   "w": 400,
+   "h": 34,
+   "style": "label",
+   "field": "week"
+  },
+  {
+   "type": "line",
+   "x": 20,
+   "y": 56,
+   "w": 400,
+   "h": 1
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 70,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "d1"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 96,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "w1"
+  },
+  {
+   "type": "text",
+   "x": 77,
+   "y": 70,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "d2"
+  },
+  {
+   "type": "text",
+   "x": 77,
+   "y": 96,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "w2"
+  },
+  {
+   "type": "text",
+   "x": 134,
+   "y": 70,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "d3"
+  },
+  {
+   "type": "text",
+   "x": 134,
+   "y": 96,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "w3"
+  },
+  {
+   "type": "text",
+   "x": 191,
+   "y": 70,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "d4"
+  },
+  {
+   "type": "text",
+   "x": 191,
+   "y": 96,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "w4"
+  },
+  {
+   "type": "text",
+   "x": 248,
+   "y": 70,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "d5"
+  },
+  {
+   "type": "text",
+   "x": 248,
+   "y": 96,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "w5"
+  },
+  {
+   "type": "text",
+   "x": 305,
+   "y": 70,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "d6"
+  },
+  {
+   "type": "text",
+   "x": 305,
+   "y": 96,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "w6"
+  },
+  {
+   "type": "text",
+   "x": 362,
+   "y": 70,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "d7"
+  },
+  {
+   "type": "text",
+   "x": 362,
+   "y": 96,
+   "w": 53,
+   "h": 24,
+   "style": "caption",
+   "field": "w7"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 150,
+   "w": 400,
+   "h": 28,
+   "style": "caption",
+   "field": "yearline"
+  }
+ ]
+}
