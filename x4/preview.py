@@ -227,7 +227,8 @@ def paint_widgets(snap):
             f = ImageFont.truetype(FONT, STYLE[n['style']])
             s = str(fields[n['field']])
             assert f.getlength(s) <= n['w'] + 2, f'{size}: {n["field"]} {s!r} is wider than its box'
-            d.text((n['x'], n['y']), s, font=f, fill=0)
+            x = n['x'] + (n['w'] - f.getlength(s)) / 2 if n.get('align') == 'center' else n['x']
+            d.text((x, n['y']), s, font=f, fill=0)
         shots[size] = im
         im.save(os.path.join(OUT, f'widget-{size}.png'))
     sheet = Image.new('L', (440 + 212 + 60, 212 + 440 + 60), 236)
