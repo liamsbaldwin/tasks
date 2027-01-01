@@ -359,7 +359,7 @@ end
 -- text fields), so a day is a solid square or an empty one: filled from 250 words, the page's
 -- first shade. One glyph pair of the same width, so the columns line up.
 P.SHADES = { [0] = '□', '■', '■', '■', '■' }
-P.WIDGET_WEEKS = { ['1x1'] = 8, ['2x1'] = 18, ['2x2'] = 18 }
+P.WIDGET_WEEKS = { ['1x1'] = 9, ['2x1'] = 19, ['2x2'] = 19 }   -- the grid spans the widget
 
 function P.glyph_rows(M, weeks)
   local first = P.monday(M.today) - (weeks - 1) * 7
@@ -382,12 +382,12 @@ function P.widget_fields(M, updated)
     words = plural(M.words, 'word'),
     today = plural(M.today_words, 'word'),
     today_tag = 'written today',
-    week = P.num(M.week) .. ' words this week · ' .. plural(M.today_words, 'word') .. ' today',
+    week = P.num(M.week) .. ' words this week',
     week_short = P.num(M.week) .. ' this week',
     streak = plural(M.streak, 'day') .. ' in a row',
     yearline = P.num(M.words) .. ' in ' .. M.year .. (M.streak > 1 and (' · ' .. M.streak .. '-day streak') or ''),
     figs = plural(M.readings, 'reading') .. ' · ' .. plural(M.essays, 'essay') .. ' · ' .. plural(M.videos, 'video'),
-    today_line = P.num(M.today_words) .. ' today',
+    today_line = plural(M.today_words, 'word') .. ' today',
     updated = updated or '',
   }
   for size, weeks in pairs(P.WIDGET_WEEKS) do
