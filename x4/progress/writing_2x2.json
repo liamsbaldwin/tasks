@@ -4,203 +4,149 @@
   {
    "type": "text",
    "x": 20,
-   "y": 16,
+   "y": 14,
    "w": 400,
-   "h": 28,
+   "h": 24,
    "style": "caption",
    "field": "year"
   },
   {
    "type": "text",
    "x": 20,
-   "y": 48,
+   "y": 40,
    "w": 400,
-   "h": 40,
+   "h": 34,
    "style": "label",
    "field": "words"
   },
   {
    "type": "text",
    "x": 20,
-   "y": 94,
+   "y": 80,
    "w": 400,
-   "h": 28,
+   "h": 24,
    "style": "caption",
    "field": "figs"
   },
   {
    "type": "line",
    "x": 20,
-   "y": 134,
+   "y": 114,
    "w": 400,
    "h": 1
   },
   {
    "type": "text",
    "x": 20,
-   "y": 148,
-   "w": 400,
-   "h": 34,
-   "style": "label",
-   "field": "week"
-  },
-  {
-   "type": "text",
-   "x": 20,
-   "y": 192,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "d1"
-  },
-  {
-   "type": "text",
-   "x": 20,
-   "y": 218,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "w1"
-  },
-  {
-   "type": "text",
-   "x": 77,
-   "y": 192,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "d2"
-  },
-  {
-   "type": "text",
-   "x": 77,
-   "y": 218,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "w2"
-  },
-  {
-   "type": "text",
-   "x": 134,
-   "y": 192,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "d3"
-  },
-  {
-   "type": "text",
-   "x": 134,
-   "y": 218,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "w3"
-  },
-  {
-   "type": "text",
-   "x": 191,
-   "y": 192,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "d4"
-  },
-  {
-   "type": "text",
-   "x": 191,
-   "y": 218,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "w4"
-  },
-  {
-   "type": "text",
-   "x": 248,
-   "y": 192,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "d5"
-  },
-  {
-   "type": "text",
-   "x": 248,
-   "y": 218,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "w5"
-  },
-  {
-   "type": "text",
-   "x": 305,
-   "y": 192,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "d6"
-  },
-  {
-   "type": "text",
-   "x": 305,
-   "y": 218,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "w6"
-  },
-  {
-   "type": "text",
-   "x": 362,
-   "y": 192,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "d7"
-  },
-  {
-   "type": "text",
-   "x": 362,
-   "y": 218,
-   "w": 53,
-   "h": 24,
-   "style": "caption",
-   "field": "w7"
-  },
-  {
-   "type": "line",
-   "x": 20,
-   "y": 270,
-   "w": 400,
-   "h": 1
-  },
-  {
-   "type": "text",
-   "x": 20,
-   "y": 286,
-   "w": 400,
+   "y": 124,
+   "w": 220,
    "h": 30,
    "style": "label",
+   "field": "streak_big"
+  },
+  {
+   "type": "text",
+   "x": 250,
+   "y": 130,
+   "w": 170,
+   "h": 24,
+   "style": "caption",
    "field": "today_line"
   },
   {
    "type": "text",
    "x": 20,
-   "y": 326,
+   "y": 166,
    "w": 400,
-   "h": 28,
+   "h": 22,
    "style": "caption",
-   "field": "streak"
+   "field": "g22_1"
   },
   {
    "type": "text",
    "x": 20,
-   "y": 392,
+   "y": 188,
    "w": 400,
-   "h": 28,
+   "h": 22,
+   "style": "caption",
+   "field": "g22_2"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 210,
+   "w": 400,
+   "h": 22,
+   "style": "caption",
+   "field": "g22_3"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 232,
+   "w": 400,
+   "h": 22,
+   "style": "caption",
+   "field": "g22_4"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 254,
+   "w": 400,
+   "h": 22,
+   "style": "caption",
+   "field": "g22_5"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 276,
+   "w": 400,
+   "h": 22,
+   "style": "caption",
+   "field": "g22_6"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 298,
+   "w": 400,
+   "h": 22,
+   "style": "caption",
+   "field": "g22_7"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 328,
+   "w": 400,
+   "h": 24,
+   "style": "caption",
+   "field": "legend"
+  },
+  {
+   "type": "line",
+   "x": 20,
+   "y": 362,
+   "w": 400,
+   "h": 1
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 372,
+   "w": 400,
+   "h": 24,
+   "style": "caption",
+   "field": "week"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 404,
+   "w": 400,
+   "h": 24,
    "style": "caption",
    "field": "updated"
   }

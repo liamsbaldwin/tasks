@@ -8,7 +8,7 @@ x4/dist/preview-app.png and preview-lock.png.
   pip install lupa pillow
   python -I x4/preview.py [progress.json]     # default: made-up counts for this year
 """
-import datetime, json, os, random, sys
+import datetime, io, json, os, random, subprocess, sys, tempfile
 
 from lupa import lua55
 from PIL import Image, ImageDraw, ImageFont
@@ -21,6 +21,7 @@ SIZES = {'small': 17, 'medium': 20, 'large': 26}
 LINE = {'small': 20, 'medium': 24, 'large': 30}
 FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
 _fonts = {}
+IMAGES = {}
 
 
 def font(name):
@@ -60,6 +61,9 @@ ctx = {
     write = function(self, n, s) self.files[n] = s; return true end,
   },
   json = { decode = function(self, s) return py.decode(s) end },
+  image = { decode = function(self, bytes)      -- as hex: lupa hands Python text, not bytes
+    return py.decode_image((bytes:gsub('.', function(ch) return string.format('%02x', ch:byte()) end)))
+  end },
   clock = { now = function(self) return py.clock() end },
   net = {
     keep_wifi = function(self, ms) end,
@@ -73,9 +77,17 @@ ctx = {
   widget = { publish = function(self, id, snap) py.widget = { id = id, snap = snap } end },
   invalidate = function(self) py.invalidated = true end,
 }
+function storage_hex()
+  local out = {}
+  for k, v in pairs(ctx.storage.files) do out[k] = (v:gsub('.', function(ch) return string.format('%02x', ch:byte()) end)) end
+  return out
+end
+function storage_load(k, hex)
+  ctx.storage.files[k] = (hex:gsub('..', function(h) return string.char(tonumber(h, 16)) end))
+end
 local function recorder()
   local g = {}
-  for _, k in ipairs({ 'clear', 'rect', 'line', 'text' }) do
+  for _, k in ipairs({ 'clear', 'rect', 'line', 'text', 'image' }) do
     g[k] = function(self, ...) rec[#rec + 1] = table.pack(k, ...) end
   end
   return g
@@ -90,6 +102,13 @@ class Host:
         self.requests = lua.table()
         self.widget = None
         self.invalidated = False
+
+    def decode_image(self, bytes_):
+        im = Image.open(io.BytesIO(bytes.fromhex(bytes_))).convert('L')
+        key = len(IMAGES)
+        IMAGES[key] = im
+        return self.lua.table_from({'width': im.size[0], 'height': im.size[1], 'key': key,
+                                    'release': lambda *a: None})
 
     def measure(self, name, s):
         return int(round(font(name).getlength(str(s))))
@@ -128,13 +147,27 @@ def runtime(entry, data, now, store=False):
     return lua, host
 
 
-def answer(lua, host, body, status=200):
+def answer(lua, host, body, status=200, png=None):
+    """Answer the counts request, then (if it follows) the picture's."""
     reqs = list(host.requests.values())
     assert reqs, 'the app asked nothing'
     req = reqs[-1]
     assert req.opts.url.endswith('/api/progress?tz=auto'), req.opts.url
-    req.fn(lua.globals().ctx, lua.table_from({'status': status, 'body': body}))
     host.requests = lua.table()
+    req.fn(lua.globals().ctx, lua.table_from({'status': status, 'body': body}))
+    reqs = list(host.requests.values())
+    if status < 400:
+        assert reqs and reqs[-1].opts.url.endswith('/api/progress.png?tz=auto'), 'no picture asked for'
+        host.requests = lua.table()
+        reqs[-1].fn(lua.globals().ctx, lua.table_from({'status': 200 if png else 502, 'body': png or 'no'}))
+
+
+def render_png(data):
+    with tempfile.TemporaryDirectory() as d:
+        src, out = os.path.join(d, 'p.json'), os.path.join(d, 'p.png')
+        json.dump(data, open(src, 'w'))
+        subprocess.run(['node', os.path.join(HERE, 'render.mjs'), src, out], check=True)
+        return open(out, 'rb').read()
 
 
 def paint(lua, path):
@@ -156,6 +189,9 @@ def paint(lua, path):
                 d.rectangle([x, y, x + w - 1, y + h - 1], outline=0)
         elif op == 'line':
             d.line(args[1:5], fill=0)
+        elif op == 'image':
+            img, x, y = args[1], args[2], args[3]
+            im.paste(IMAGES[img['key']], (x, y))
         elif op == 'text':
             x, y, s = args[1:4]
             opts = args[4] if len(args) > 4 else None
@@ -207,19 +243,19 @@ def main():
     data = json.load(open(sys.argv[1])) if len(sys.argv) > 1 else sample(now.date())
     body = json.dumps(data)
     os.makedirs(OUT, exist_ok=True)
+    png = render_png(data)
 
     # the app: nothing saved yet, so it asks; the answer draws the grid
     lua, host = runtime('index.lua', data, now)
     g = lua.globals()
     g.on_load(g.ctx)
-    answer(lua, host, body)
+    answer(lua, host, body, png=png)
     assert host.invalidated
     g.on_draw(g.ctx, g.G)
     n = paint(lua, os.path.join(OUT, 'preview-app.png'))
     assert n < 900, f'{n} draw calls: the host draws about 1024 a screen'
     texts = [c[4] for c in g.rec.values() if c[1] == 'text']
-    assert 'Words written in 2026' in texts, texts
-    assert any('readings' in str(t) for t in texts), texts
+    assert any(c[1] == 'image' for c in g.rec.values()), 'the picture was not drawn'
     assert host.widget is not None and host.widget['id'] == 'writing', 'widget not published'
     paint_widgets(host.widget['snap'])
     print('app draw calls:', n)
@@ -235,14 +271,14 @@ def main():
     g.on_draw(g.ctx, g.G)
     texts = [c[4] for c in g.rec.values() if c[1] == 'text']
     assert any('Could not update' in str(t) for t in texts), texts
-    assert 'Words written in 2026' in texts
+    assert any(c[1] == 'image' for c in g.rec.values())
 
     # the lock screen: the saved counts are fresh, so it draws at once and ends the session
-    files = dict(g.ctx.storage.files.items())
+    files = dict(g.storage_hex().items())
     lua2, host2 = runtime('lockscreen.lua', data, now)
     g2 = lua2.globals()
     for k, v in files.items():
-        g2.ctx.storage.files[k] = v
+        g2.storage_load(k, v)
     g2.on_load()
     assert not list(host2.requests.values()), 'fresh counts fetched again'
     g2.on_draw(g2.ctx, g2.G)
@@ -254,12 +290,12 @@ def main():
     lua3, host3 = runtime('lockscreen.lua', data, now + datetime.timedelta(hours=2))
     g3 = lua3.globals()
     for k, v in files.items():
-        g3.ctx.storage.files[k] = v
+        g3.storage_load(k, v)
     g3.on_load()
     assert list(host3.requests.values()), 'stale counts not fetched'
     g3.on_draw(g3.ctx, g3.G)
     assert not g3.ctx.lock.done_called
-    answer(lua3, host3, body)
+    answer(lua3, host3, body, png=png)
     g3.on_draw(g3.ctx, g3.G)
     assert g3.ctx.lock.done_called
     assert g3.ctx.lock.iv == 3600
@@ -268,18 +304,18 @@ def main():
     lua4, host4 = runtime('lockscreen.lua', data, now + datetime.timedelta(hours=2), store=True)
     g4 = lua4.globals()
     for k, v in files.items():
-        g4.ctx.storage.files[k] = v
+        g4.storage_load(k, v)
     g4.on_load()
     g4.on_draw(g4.ctx, g4.G)
     texts = [c[4] for c in g4.rec.values() if c[1] == 'text']
-    assert 'Words written in 2026' in texts and any(str(t).startswith('Updated') for t in texts), texts
+    assert any(c[1] == 'image' for c in g4.rec.values()) and any(str(t).startswith('Updated') for t in texts), texts
     assert not any('error' in str(t) for t in texts), texts
 
     # New Year's Day before Marginalia answers: the new year, empty, not last year's totals
     lua5, host5 = runtime('lockscreen.lua', data, now + datetime.timedelta(hours=8))
     g5 = lua5.globals()
     for k, v in files.items():
-        g5.ctx.storage.files[k] = v
+        g5.storage_load(k, v)
     g5.on_draw(g5.ctx, g5.G)
     texts = [c[4] for c in g5.rec.values() if c[1] == 'text']
     assert 'Words written in 2027' in texts and '0 readings    0 essays    0 videos' in texts, texts

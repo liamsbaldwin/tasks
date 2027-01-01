@@ -4,6 +4,7 @@ local W, H = P.W, P.H
 local BTN_Y, BTN_H = 728, 56
 
 local M = nil                 -- what the screen shows (P.model)
+local img = nil               -- the Worker's picture of it, decoded (P.image)
 local fetched = nil           -- when the saved answer came (epoch seconds)
 local busy = false
 local status = nil
@@ -13,6 +14,8 @@ local function redraw() pcall(function() ctx:invalidate() end) end
 
 local function rebuild(data, at)
   M = P.model(data, P.clock())
+  if img then pcall(function() img:release() end) end
+  img = P.image()
   P.publish_widget(M, P.stamp(at, P.clock()))
 end
 
@@ -72,7 +75,7 @@ function on_draw(c, g)
   local ok, e = pcall(function()
     g:clear(0)
     if M then
-      P.draw(g, M)
+      P.screen(g, M, 24, img)
     else
       g:text(24, 300, 'Marginalia', { font = ctx.fonts.large })
       g:text(24, 344, busy and 'Getting your writing progress...' or 'No counts yet. Turn Wi-Fi on and tap Refresh.',

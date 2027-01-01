@@ -49,7 +49,9 @@ function on_draw(c, g)
       g:text(24, 404, 'Open the app once with Wi-Fi on.', { font = ctx.fonts.medium })
       return
     end
-    P.draw(g, M)
+    local img = P.image()
+    P.screen(g, M, 80, img)
+    if img then pcall(function() img:release() end) end
     P.publish_widget(M, P.stamp(at, P.clock()))
     g:text(24, P.H - 44, P.stamp(at, P.clock()), { font = ctx.fonts.small })
   end)

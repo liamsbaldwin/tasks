@@ -1,0 +1,224 @@
+/**
+ * The Progress grid as a picture for the Xteink X4 Pro (x4/): the reader's Ink App draws one
+ * image rather than hundreds of shapes, so it can have the site's shading and typefaces.
+ *
+ *   GET /api/progress.png?tz=auto   open without the key, like /api/progress: counts only
+ *
+ * Laid out as the iPhone widget's largest size, adjusted for a 480 px wide e-ink screen: the
+ * year's words in Newsreader, the year as January to June over July to December, the legend,
+ * then the streak, this week and today. E-ink shows four greys, so the page's four blues become
+ * light grey, dark grey, dark grey mixed with black, and black; an empty day is an outlined
+ * square, as the page's pale one is. Today has a ring.
+ *
+ * The picture is an 8-bit greyscale PNG holding only the four levels the panel can show, so
+ * nothing is left to the reader's own dithering. Text is set from bitmaps of the site's fonts
+ * (x4-glyphs.js, made by x4/glyphs.py), since a Worker has no font rasteriser.
+ */
+import { FACES } from "./x4-glyphs.js";
+
+export const INK = { black: 0, dark: 85, light: 170, white: 255 };
+const W = 480;
+
+/* ---------- a greyscale canvas ---------- */
+
+export class Canvas {
+  constructor(w, h) { this.w = w; this.h = h; this.px = new Uint8Array(w * h).fill(INK.white); }
+  rect(x, y, w, h, v) {
+    for (let j = Math.max(0, y); j < Math.min(this.h, y + h); j++)
+      this.px.fill(v, j * this.w + Math.max(0, x), j * this.w + Math.min(this.w, x + w));
+  }
+  frame(x, y, w, h, v) {
+    this.rect(x, y, w, 1, v); this.rect(x, y + h - 1, w, 1, v);
+    this.rect(x, y, 1, h, v); this.rect(x + w - 1, y, 1, h, v);
+  }
+  // half black, half `v`, in a checker: reads as a shade between the two
+  checker(x, y, w, h, v) {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const X = x + i, Y = y + j;
+      if (X >= 0 && Y >= 0 && X < this.w && Y < this.h) this.px[Y * this.w + X] = (i + j) % 2 ? v : INK.black;
+    }
+  }
+}
+
+const decoded = new Map();
+function glyph(face, ch) {
+  const f = FACES[face], g = f.glyphs[ch] || f.glyphs["?"] || f.glyphs[" "];
+  if (!g) return null;
+  const key = face + ch;
+  if (!decoded.has(key)) {
+    const [adv, x0, y0, w, h, b64] = g;
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const ink = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) ink[i] = (bytes[i >> 2] >> (6 - 2 * (i & 3))) & 3;
+    decoded.set(key, { adv, x0, y0, w, h, ink });
+  }
+  return decoded.get(key);
+}
+
+export function measure(face, s) {
+  let w = 0;
+  for (const ch of String(s)) w += glyph(face, ch)?.adv || 0;
+  return Math.round(w);
+}
+
+/** Text with its baseline at y, in ink `v` (black by default); returns the right edge. */
+export function text(c, face, x, y, s, v = INK.black) {
+  let pen = x;
+  for (const ch of String(s)) {
+    const g = glyph(face, ch);
+    if (!g) continue;
+    const gx = Math.round(pen) + g.x0, gy = y + g.y0;
+    for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) {
+      const a = g.ink[j * g.w + i];
+      if (!a) continue;
+      const X = gx + i, Y = gy + j;
+      if (X < 0 || Y < 0 || X >= c.w || Y >= c.h) continue;
+      // ink over paper: a glyph's edge pixels take the shade between the paper and the ink
+      const shade = Math.round(255 - (a / 3) * (255 - v));
+      const snapped = shade > 212 ? 255 : shade > 127 ? INK.light : shade > 42 ? INK.dark : INK.black;
+      const k = Y * c.w + X;
+      if (snapped < c.px[k]) c.px[k] = snapped;
+    }
+    pen += g.adv;
+  }
+  return Math.round(pen);
+}
+
+/* ---------- the numbers, as the page counts them ---------- */
+
+const DAY = 864e5;
+const dayNum = iso => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY;
+const isoOf = z => new Date(z * DAY).toISOString().slice(0, 10);
+export const monday = z => z - ((z + 3) % 7 + 7) % 7;
+const STEPS = [250, 500, 1000, 2000];
+export const level = n => STEPS.reduce((l, s, i) => (n >= s ? i + 1 : l), 0);
+export const num = n => Math.round(n).toLocaleString("en-US");
+
+export function model(p) {
+  const today = dayNum(p.today);
+  const on = z => (z <= today ? p.days[isoOf(z)] || 0 : 0);
+  let week = 0;
+  for (let z = monday(today); z <= today; z++) week += on(z);
+  let streak = 0, z = on(today) ? today : today - 1;
+  while (on(z) > 0) { streak++; z--; }
+  return { ...p, todayNum: today, on, week, streak, todayWords: on(today) };
+}
+
+/* ---------- the grid ---------- */
+
+export const PITCH = 16, CELL = 14;
+
+export function cell(c, x, y, l, isToday) {
+  if (l === 0) c.frame(x, y, CELL, CELL, INK.light);
+  else if (l === 1) c.rect(x, y, CELL, CELL, INK.light);
+  else if (l === 2) c.rect(x, y, CELL, CELL, INK.dark);
+  else if (l === 3) c.checker(x, y, CELL, CELL, INK.dark);
+  else c.rect(x, y, CELL, CELL, INK.black);
+  if (isToday) c.frame(x - 2, y - 2, CELL + 4, CELL + 4, INK.black);
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** n weeks from the Monday `first`, month names above; returns the bottom edge. */
+function block(c, M, first, n, x, y) {
+  let lastX = -99;
+  for (let col = 0; col < n; col++) {
+    const sunday = new Date((first + col * 7 + 6) * DAY);
+    const cx = x + col * PITCH;
+    if (sunday.getUTCDate() <= 7 && sunday.getUTCFullYear() === M.year && cx - lastX >= 40 && cx + 26 <= x + n * PITCH) {
+      text(c, "small", cx, y, MONTHS[sunday.getUTCMonth()], INK.dark);
+      lastX = cx;
+    }
+  }
+  const top = y + 8;
+  for (let col = 0; col < n; col++) for (let r = 0; r < 7; r++) {
+    const z = first + col * 7 + r;
+    cell(c, x + col * PITCH, top + r * PITCH, level(M.on(z)), z === M.todayNum);
+  }
+  return top + 7 * PITCH;
+}
+
+const plural = (n, w) => `${num(n)} ${w}${n === 1 ? "" : "s"}`;
+
+/** The app's and the lock screen's picture: 480 x 600. */
+export function screen(M) {
+  const c = new Canvas(W, 600), X0 = 24;
+  text(c, "text", X0, 30, `Words written in ${M.year}`, INK.dark);
+  text(c, "big", X0 - 2, 92, num(M.words));
+  let x = X0;
+  for (const [n, w] of [[M.readings, "reading"], [M.essays, "essay"], [M.videos, "video"]]) {
+    x = text(c, "bold", x, 130, plural(n, w)) + 22;
+  }
+
+  const jan = monday(Date.UTC(M.year, 0, 1) / DAY), jul = monday(Date.UTC(M.year, 6, 1) / DAY);
+  const n = Math.max((jul - jan) / 7, (monday(Date.UTC(M.year, 11, 31) / DAY) - jul) / 7 + 1);
+  const gx = Math.floor((W - (n * PITCH - (PITCH - CELL))) / 2);
+  let y = block(c, M, jan, n, gx, 176);
+  y = block(c, M, jul, n, gx, y + 28);
+
+  // the legend: Less, the five shades, More; today's words at the right
+  y += 30;
+  x = text(c, "small", gx, y, "Less", INK.dark) + 8;
+  for (let l = 0; l <= 4; l++) cell(c, x + l * 18, y - 12, l, false);
+  text(c, "small", x + 5 * 18 + 4, y, "More", INK.dark);
+  const t = `Today ${plural(M.todayWords, "word")}`;
+  text(c, "small", W - gx - measure("small", t), y, t, INK.dark);
+
+  // the figures, as the page sets them: a number in Newsreader, a small capital label
+  y += 24;
+  c.rect(X0, y, W - 2 * X0, 1, INK.light);
+  const figs = [[M.streak, "DAY STREAK"], [M.week, "THIS WEEK"], [M.todayWords, "TODAY"]];
+  const colW = (W - 2 * X0) / figs.length;
+  figs.forEach(([v, label], i) => {
+    const fx = Math.round(X0 + i * colW);
+    text(c, "fig", fx, y + 52, num(v));
+    text(c, "small", fx, y + 76, label, INK.dark);
+  });
+  return c;
+}
+
+/* ---------- PNG ---------- */
+
+const CRC = new Uint32Array(256).map((_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc32 = bytes => {
+  let c = 0xffffffff;
+  for (const b of bytes) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+
+function chunk(type, data) {
+  const out = new Uint8Array(12 + data.length), v = new DataView(out.buffer);
+  v.setUint32(0, data.length);
+  out.set(new TextEncoder().encode(type), 4);
+  out.set(data, 8);
+  v.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+  return out;
+}
+
+async function zlib(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** An 8-bit greyscale PNG of the canvas. */
+export async function png(c) {
+  const raw = new Uint8Array((c.w + 1) * c.h);
+  for (let y = 0; y < c.h; y++) raw.set(c.px.subarray(y * c.w, (y + 1) * c.w), y * (c.w + 1) + 1);
+  const head = new Uint8Array(13), v = new DataView(head.buffer);
+  v.setUint32(0, c.w); v.setUint32(4, c.h);
+  head.set([8, 0, 0, 0, 0], 8);                   // 8 bits, greyscale
+  const parts = [Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10), chunk("IHDR", head),
+    chunk("IDAT", await zlib(raw)), chunk("IEND", new Uint8Array(0))];
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+export async function progressPng(p) {
+  return png(screen(model(p)));
+}

@@ -311,6 +311,17 @@ test("tz=auto counts days in the zone of the latest edit, for a reader that know
   assert.equal((await (await call(envWith(), "/api/progress?tz=auto", {}, null)).json()).tz, "UTC");
 });
 
+test("the X4 Pro's picture of the counts is a PNG, open without the key", async () => {
+  const res = await call(envWith(), "/api/progress.png?tz=auto", {}, null);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "image/png");
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  assert.deepEqual([...bytes.subarray(1, 4)].map(b => String.fromCharCode(b)).join(""), "PNG");
+  const v = new DataView(bytes.buffer, bytes.byteOffset);
+  assert.equal(v.getUint32(16), 480);                          // the reader's width
+  assert.equal(v.getUint32(20), 600);
+});
+
 test("only GET opens the counts; the rest still needs the key", async () => {
   assert.equal((await call(envWith(), "/api/progress", { method: "POST" }, null)).status, 401);
   assert.equal((await call(envWith(), "/api/state", {}, null)).status, 401);
