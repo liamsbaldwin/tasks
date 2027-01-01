@@ -15,8 +15,8 @@ black, with a ring on today. If the picture is missing, the app draws the grid i
 day's words as the size of its square.
 
 The Desk widgets are drawn by the reader's system from text, in its own font, so their grid is set
-in shade characters (░ ▒ ▓ █, two to a day): the last 5 weeks (1x1) or 11 weeks (2x1, 2x2), with
-the streak, the week and today. Pictures: [dist/widgets.png](dist/widgets.png).
+in type, in the one colour widget text has: ■ for a day of 250 words or more, □ for less. The
+last 8 weeks (1x1) or 18 weeks (2x1, 2x2), with the streak, the week and today. Pictures: [dist/widgets.png](dist/widgets.png).
 
 ## Where the numbers come from
 
@@ -40,9 +40,9 @@ the firmware, so a future firmware could refuse it until it is rebuilt.
 6. Optional: on the Desk home screen, add the **Writing** widget in any of its three sizes
    (pictures: [dist/widgets.png](dist/widgets.png)). It updates whenever the app or the lock
    screen runs, so hourly once the lock screen is on.
-   - **1x1**: today's words, the streak, the last 5 weeks.
-   - **2x1**, the wide one: the streak, this week, the last 11 weeks.
-   - **2x2**: the year with readings, essays and videos, the streak, today, the last 11 weeks,
+   - **1x1**: today's words, the streak, the last 8 weeks.
+   - **2x1**, the wide one: the streak, this week, the last 18 weeks.
+   - **2x2**: the year with readings, essays and videos, the streak, today, the last 18 weeks,
      the week.
 
 The lock screen then fetches fresh counts every hour while the reader sleeps.
