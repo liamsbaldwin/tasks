@@ -210,13 +210,17 @@ export function screen(M) {
 // 1x1 212 x 212, 2x1 440 x 204, 2x2 440 x 440.
 export const WIDGETS = { "1x1": [188, 188], "2x1": [416, 188], "2x2": [416, 416] };
 
-/** The last `weeks` weeks, this one at the right, Monday on top. The columns are spread to fill
- *  width w exactly, so the grid's left and right edges line up with the text above it. */
+/** This year's weeks from the one holding January 1, left to right; once the year outgrows the
+ *  `weeks` columns, the last `weeks` weeks, this one at the right. Monday on top; days before
+ *  January 1 stay blank. The columns are spread to fill width w exactly, so the grid's edges line
+ *  up with the text above it. */
 function recent(c, M, weeks, x, y, w, pitch, size) {
   const colX = col => x + Math.round(col * (w - size) / Math.max(1, weeks - 1));
-  const first = monday(M.todayNum) - (weeks - 1) * 7;
+  const jan1 = dayNum(`${M.year}-01-01`);
+  const first = Math.max(monday(jan1), monday(M.todayNum) - (weeks - 1) * 7);
   for (let col = 0; col < weeks; col++) for (let r = 0; r < 7; r++) {
     const z = first + col * 7 + r;
+    if (z < jan1) continue;
     cell(c, colX(col), y + r * pitch, level(M.on(z)), z === M.todayNum, size);
   }
   return y + 7 * pitch - (pitch - size);
@@ -228,36 +232,37 @@ export function widget(M, size) {
   const [w, h] = WIDGETS[size];
   const c = new Canvas(w, h);
   const streak = `${num(M.streak)}-day streak`;
+  const R = 2, L = R, RIGHT = w - 1 - R;   // room for today's ring, drawn 2px outside its square
   if (size === "1x1") {
-    textAt(c, "fig", 0, 30, num(M.week));
-    textAt(c, "small", 0, 50, "words this week");
-    textAt(c, "small", 0, 70, streak);
+    textAt(c, "fig", L, 30, num(M.week));
+    textAt(c, "small", L, 50, "words this week");
+    textAt(c, "small", L, 70, streak);
     const pitch = 16, cs = 13;
-    recent(c, M, weeksIn(w, pitch, cs), 0, h - 7 * pitch + (pitch - cs), w, pitch, cs);
+    recent(c, M, weeksIn(w - 2 * R, pitch, cs), L, h - R - 7 * pitch + (pitch - cs), w - 2 * R, pitch, cs);
   } else if (size === "2x1") {
     // the line sits midway between the widget's top edge (8px above this picture) and the grid,
     // judged by the lowercase letters, which are most of it; both parts share one baseline
-    textAt(c, "head", 0, 29, `${num(M.week)} words this week`);
-    textAt(c, "text", w - 1, 29, streak, true);
+    textAt(c, "head", L, 29, `${num(M.week)} words this week`);
+    textAt(c, "text", RIGHT, 29, streak, true);
     const pitch = 20, cs = 17;
-    recent(c, M, weeksIn(w, pitch, cs), 0, 44, w, pitch, cs);
+    recent(c, M, weeksIn(w - 2 * R, pitch, cs), L, 44, w - 2 * R, pitch, cs);
   } else {
-    textAt(c, "small", 0, 16, `Words written in ${M.year}`);
-    textAt(c, "big", 0, 80, num(M.words));
-    let x = -inkSpan("small", plural(M.readings, "reading"))[0];
+    textAt(c, "small", L, 16, `Words written in ${M.year}`);
+    textAt(c, "big", L, 80, num(M.words));
+    let x = L - inkSpan("small", plural(M.readings, "reading"))[0];
     for (const [n, word] of [[M.readings, "reading"], [M.essays, "essay"], [M.videos, "video"]]) {
       x = text(c, "small", x, 112, plural(n, word)) + 16;
     }
-    c.dots(0, 134, w, 1, 2);
-    textAt(c, "head", 0, 178, `${num(M.week)} words this week`);
-    textAt(c, "text", w - 1, 178, streak, true);
+    c.dots(L, 134, w - 2 * R, 1, 2);
+    textAt(c, "head", L, 178, `${num(M.week)} words this week`);
+    textAt(c, "text", RIGHT, 178, streak, true);
     const pitch = 24, cs = 20;
-    const bottom = recent(c, M, weeksIn(w, pitch, cs), 0, 204, w, pitch, cs);
-    let lx = textAt(c, "small", 0, bottom + 40, "Less") + 8;
+    const bottom = recent(c, M, weeksIn(w - 2 * R, pitch, cs), L, 204, w - 2 * R, pitch, cs);
+    let lx = textAt(c, "small", L, bottom + 40, "Less") + 8;
     for (let l = 0; l <= 4; l++) cell(c, lx + l * 18, bottom + 28, l, false, 13);
     text(c, "small", lx + 5 * 18 + 4, bottom + 40, "More", INK.dark);
     const t = `Today ${plural(M.todayWords, "word")}`;
-    textAt(c, "small", w - 1, bottom + 40, t, true);
+    textAt(c, "small", RIGHT, bottom + 40, t, true);
   }
   return c;
 }
