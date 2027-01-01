@@ -2,85 +2,21 @@
  "frame": true,
  "nodes": [
   {
-   "type": "text",
+   "type": "image",
    "x": 12,
-   "y": 8,
-   "w": 190,
-   "h": 30,
-   "style": "label",
-   "field": "week_short"
+   "y": 12,
+   "w": 188,
+   "h": 188,
+   "value": "w11"
   },
   {
    "type": "text",
    "x": 12,
-   "y": 40,
-   "w": 190,
-   "h": 22,
+   "y": 178,
+   "w": 188,
+   "h": 24,
    "style": "caption",
-   "field": "streak_big"
-  },
-  {
-   "type": "text",
-   "x": 12,
-   "y": 68,
-   "w": 190,
-   "h": 19,
-   "style": "caption",
-   "field": "g11_1"
-  },
-  {
-   "type": "text",
-   "x": 12,
-   "y": 87,
-   "w": 190,
-   "h": 19,
-   "style": "caption",
-   "field": "g11_2"
-  },
-  {
-   "type": "text",
-   "x": 12,
-   "y": 106,
-   "w": 190,
-   "h": 19,
-   "style": "caption",
-   "field": "g11_3"
-  },
-  {
-   "type": "text",
-   "x": 12,
-   "y": 125,
-   "w": 190,
-   "h": 19,
-   "style": "caption",
-   "field": "g11_4"
-  },
-  {
-   "type": "text",
-   "x": 12,
-   "y": 144,
-   "w": 190,
-   "h": 19,
-   "style": "caption",
-   "field": "g11_5"
-  },
-  {
-   "type": "text",
-   "x": 12,
-   "y": 163,
-   "w": 190,
-   "h": 19,
-   "style": "caption",
-   "field": "g11_6"
-  },
-  {
-   "type": "text",
-   "x": 12,
-   "y": 182,
-   "w": 190,
-   "h": 19,
-   "style": "caption",
-   "field": "g11_7"
+   "field": "note"
   }
  ]
 }

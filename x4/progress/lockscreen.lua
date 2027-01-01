@@ -307,6 +307,31 @@ function P.load()
   return data, tonumber(P.read('fetched.txt'))
 end
 
+-- The Worker's pictures: the screen, and one for each Desk widget size (sideloaded build only).
+P.PICTURES = { { url = P.PNG_URL, file = 'progress.png' } }
+-- store: cut
+for _, size in ipairs({ '1x1', '2x1', '2x2' }) do
+  P.PICTURES[#P.PICTURES + 1] = { url = P.PNG_URL .. '&view=' .. size, file = 'w' .. size:gsub('x', '') .. '.png' }
+end
+-- store: end
+
+function P.fetch_pictures(i, finish)
+  local pic = P.PICTURES[i]
+  if not pic then finish(); return end
+  local ok, job = pcall(function()
+    return ctx.net:request({ url = pic.url, method = 'GET', timeout_ms = 30000 }, function(c, r)
+      pcall(function()
+        local code = type(r) == 'table' and (tonumber(r.status) or tonumber(r.code)) or nil
+        if type(r) == 'table' and type(r.body) == 'string' and (not code or code < 400) and r.body:sub(2, 4) == 'PNG' then
+          P.write(pic.file, r.body)
+        end
+      end)
+      P.fetch_pictures(i + 1, finish)
+    end)
+  end)
+  if not (ok and job ~= nil) then finish() end
+end
+
 -- ask Marginalia; done(data or nil, error text or nil). Returns false if it could not ask.
 function P.fetch(done)
   local ok, job = pcall(function()
@@ -320,20 +345,8 @@ function P.fetch(done)
         P.write('progress.json', resp.body)
         local now = P.clock()
         if now and now.epoch then P.write('fetched.txt', tostring(now.epoch)) end
-        -- then the picture; the counts are good whether or not it comes
-        local okp, job2 = pcall(function()
-          return ctx.net:request({ url = P.PNG_URL, method = 'GET', timeout_ms = 30000 }, function(c2, r2)
-            pcall(function()
-              local code2 = type(r2) == 'table' and (tonumber(r2.status) or tonumber(r2.code)) or nil
-              if type(r2) == 'table' and type(r2.body) == 'string' and (not code2 or code2 < 400)
-                 and r2.body:sub(2, 4) == 'PNG' then
-                P.write('progress.png', r2.body)
-              end
-            end)
-            done(data, nil)
-          end)
-        end)
-        if not (okp and job2 ~= nil) then done(data, nil) end
+        -- then the pictures, one after another; the counts are good whether or not they come
+        P.fetch_pictures(1, function() done(data, nil) end)
       end)
       if not okh then done(nil, tostring(err)) end
     end)
@@ -409,13 +422,30 @@ end
 function P.publish_widget(M, updated)
   -- store: cut (Xteink's store API has no widgets yet; export.py drops this block)
   if not M or not ctx.widget then return end
-  local snap = { open = { page = 'main' } }
-  for k, v in pairs(P.widget_fields(M, updated)) do snap[k] = { text = v } end
+  -- Each size is one picture the Worker drew (?view=1x1|2x1|2x2): the site's fonts and grey
+  -- squares, which widget text cannot have. An image node shows it, as other apps' widgets show
+  -- their icons. If a picture is missing or will not decode, the size's one text line says the
+  -- essentials instead.
+  local images, missing = {}, false
+  for _, size in ipairs({ '1x1', '2x1', '2x2' }) do
+    local key = 'w' .. size:gsub('x', '')
+    local bytes = P.read(key .. '.png')
+    local ok, img = pcall(function() return bytes and ctx.image:decode(bytes) end)
+    if ok and img then images[key] = img else missing = true end
+  end
+  local f = P.widget_fields(M, updated)
+  local snap = { images = images, open = { page = 'main' },
+                 note = missing and (f.week .. ' · ' .. f.streak_big) or '' }
   local now = P.clock()
   if now and now.epoch and now.local_sec then
     snap.expires_at = now.epoch - (now.local_sec % 86400) + 86400   -- "today" is stale after midnight
   end
-  pcall(function() ctx.widget:publish('writing', snap) end)
+  local ok, res, err = pcall(function() return ctx.widget:publish('writing', snap) end)
+  if not ok or res == false or res == nil and err then
+    -- refused with pictures: publish the text alone, so the widget still says something
+    snap.images, snap.note = nil, f.week .. ' · ' .. f.streak_big
+    pcall(function() ctx.widget:publish('writing', snap) end)
+  end
   -- store: end
 end
 
@@ -432,6 +462,7 @@ end)()
 local INTERVAL = 3600         -- ctx.lock:set_interval takes 30..3600 s
 local SLACK = 120             -- a wake may come a minute or two early
 local pending = false
+local fresh = false           -- new counts came in this session: update the widget too
 
 local function done()
   -- store: cut (the store's API gives a lock screen no network and no ctx.lock)
@@ -453,6 +484,7 @@ function on_load()
     if stale and ctx.net then
       pending = P.fetch(function(d)
         pending = false
+        fresh = d ~= nil
         pcall(function() ctx:invalidate() end)         -- draw again, fresh or not; that draw ends it
       end)
     end
@@ -476,7 +508,7 @@ function on_draw(c, g)
     local img = P.image()
     P.screen(g, M, 80, img)
     if img then pcall(function() img:release() end) end
-    P.publish_widget(M, P.stamp(at, P.clock()))
+    if fresh then P.publish_widget(M, P.stamp(at, P.clock())); fresh = false end
     g:text(24, P.H - 44, P.stamp(at, P.clock()), { font = ctx.fonts.small })
   end)
   if not ok then pcall(function() g:text(10, 760, 'lock error: ' .. tostring(err):sub(1, 40)) end) end

@@ -8,7 +8,8 @@
  *   GET  /api/fetch?url= fetch a bibliographic record on the page's behalf
  *   GET  /api/events     the edit history kept beside the notebook (history.js)
  *   GET  /api/progress   the Progress page's counts, open without the key (progress.js)
- *   GET  /api/progress.png  the same, drawn for the X4 Pro's e-ink screen (x4-image.js)
+ *   GET  /api/progress.png  the same, drawn for the X4 Pro's e-ink screen (x4-image.js);
+ *                           ?view=1x1|2x1|2x2 for its Desk widgets
  *   POST /api/add        one source, idea or note, for the Share menu and shortcuts (add.js)
  *   GET  /api/ideas      the idea names, for the shortcut's "Which idea?" menu (add.js)
  *
@@ -179,7 +180,7 @@ export default {
 
     if (url.pathname === "/api/progress.png" && request.method === "GET") {
       try {
-        const bytes = await progressPng(await progress(env, url));
+        const bytes = await progressPng(await progress(env, url), url.searchParams.get("view") || "screen");
         return new Response(bytes, { headers: { "content-type": "image/png", "cache-control": "public, max-age=300" } });
       } catch (err) {
         return json({ error: String(err && err.message || err) }, 502);

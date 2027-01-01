@@ -320,6 +320,13 @@ test("the X4 Pro's picture of the counts is a PNG, open without the key", async 
   const v = new DataView(bytes.buffer, bytes.byteOffset);
   assert.equal(v.getUint32(16), 480);                          // the reader's width
   assert.equal(v.getUint32(20), 600);
+
+  // and one for each Desk widget size
+  for (const [view, w, h] of [["1x1", 188, 188], ["2x1", 416, 188], ["2x2", 416, 416]]) {
+    const r = await call(envWith(), `/api/progress.png?tz=auto&view=${view}`, {}, null);
+    const b = new Uint8Array(await r.arrayBuffer()), d = new DataView(b.buffer, b.byteOffset);
+    assert.deepEqual([d.getUint32(16), d.getUint32(20)], [w, h], view);
+  }
 });
 
 test("only GET opens the counts; the rest still needs the key", async () => {
