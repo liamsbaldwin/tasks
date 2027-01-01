@@ -74,7 +74,8 @@ ctx = {
     set_default = function(self) self.def = true end,
     clear_default = function(self) self.def = false end },
   lock = { done_called = false, done = function(self) self.done_called = true end, set_interval = function(self, s) self.iv = s end },
-  widget = { publish = function(self, id, snap) py.widget = { id = id, snap = snap } end },
+  widget = { publish = function(self, id, snap) py.widget = { id = id, snap = snap }; return true end,
+             sizes = function(self) return { ['1x1'] = true, ['2x1'] = true, ['2x2'] = true } end },
   invalidate = function(self) py.invalidated = true end,
 }
 function storage_hex()
@@ -270,6 +271,7 @@ def main():
     assert any(c[1] == 'image' for c in g.rec.values()), 'the picture was not drawn'
     assert host.widget is not None and host.widget['id'] == 'writing', 'widget not published'
     assert host.widget['snap']['note'] == '', 'a picture was missing'
+    assert 'Desk widget ready: 1x1 2x1 2x2' in str(lua.eval('__TEST.api.status()')), 'desk status not shown'
     paint_widgets(host.widget['snap'])
     print('app draw calls:', n)
 

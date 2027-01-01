@@ -421,7 +421,8 @@ end
 
 function P.publish_widget(M, updated)
   -- store: cut (Xteink's store API has no widgets yet; export.py drops this block)
-  if not M or not ctx.widget then return end
+  if not M then return end
+  if not ctx.widget then return nil, 'this firmware has no desk widgets' end
   -- Each size is one picture the Worker drew (?view=1x1|2x1|2x2): the site's fonts and grey
   -- squares, which widget text cannot have. An image node shows it, as other apps' widgets show
   -- their icons. If a picture is missing or will not decode, the size's one text line says the
@@ -441,11 +442,23 @@ function P.publish_widget(M, updated)
     snap.expires_at = now.epoch - (now.local_sec % 86400) + 86400   -- "today" is stale after midnight
   end
   local ok, res, err = pcall(function() return ctx.widget:publish('writing', snap) end)
+  local pictures = true
   if not ok or res == false or res == nil and err then
     -- refused with pictures: publish the text alone, so the widget still says something
-    snap.images, snap.note = nil, f.week .. ' · ' .. f.streak_big
-    pcall(function() ctx.widget:publish('writing', snap) end)
+    snap.images, snap.note, pictures = nil, f.week .. ' · ' .. f.streak_big, false
+    ok, res, err = pcall(function() return ctx.widget:publish('writing', snap) end)
   end
+  if not ok or res == false or res == nil and err then
+    return nil, tostring(ok and err or res):sub(1, 40)
+  end
+  -- The reader has no widget picker: the phone app's Dynamic Desk editor places it. Say which
+  -- sizes this desk takes, as a sign that the reader has the widget.
+  local got, sizes = pcall(function() return ctx.widget:sizes() end)
+  local list = {}
+  if got and type(sizes) == 'table' then
+    for _, key in ipairs({ '1x1', '2x1', '2x2' }) do if sizes[key] then list[#list + 1] = key end end
+  end
+  return true, (#list > 0 and table.concat(list, ' ') or 'saved') .. (pictures and '' or ', text only')
   -- store: end
 end
 

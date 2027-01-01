@@ -9,6 +9,7 @@ local fetched = nil           -- when the saved answer came (epoch seconds)
 local busy = false
 local status = nil
 local ERR = nil
+local desk = nil              -- how the last desk widget update went, shown after a refresh
 
 local function redraw() pcall(function() ctx:invalidate() end) end
 
@@ -16,7 +17,9 @@ local function rebuild(data, at)
   M = P.model(data, P.clock())
   if img then pcall(function() img:release() end) end
   img = P.image()
-  P.publish_widget(M, P.stamp(at, P.clock()))
+  local ok, detail = P.publish_widget(M, P.stamp(at, P.clock()))
+  if ok then desk = 'Desk widget ready: ' .. detail
+  elseif detail then desk = 'Desk widget: ' .. detail end
 end
 
 local function refresh()
@@ -28,7 +31,7 @@ local function refresh()
     if data then
       fetched = tonumber(P.read('fetched.txt')) or fetched
       rebuild(data, fetched)
-      status = nil
+      status = desk
     else
       status = 'Could not update: ' .. tostring(err):sub(1, 36)
     end
