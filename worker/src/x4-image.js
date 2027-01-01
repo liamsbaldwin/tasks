@@ -211,8 +211,8 @@ export function screen(M) {
 export const WIDGETS = { "1x1": [188, 188], "2x1": [416, 188], "2x2": [416, 416] };
 
 /** This year's weeks from the one holding January 1, left to right; once the year outgrows the
- *  `weeks` columns, the last `weeks` weeks, this one at the right. Monday on top; days before
- *  January 1 stay blank. The columns are spread to fill width w exactly, so the grid's edges line
+ *  `weeks` columns, the last `weeks` weeks, this one at the right. Monday on top; the first
+ *  week's December days show as any other. The columns are spread to fill width w exactly, so the grid's edges line
  *  up with the text above it. */
 function recent(c, M, weeks, x, y, w, pitch, size) {
   const colX = col => x + Math.round(col * (w - size) / Math.max(1, weeks - 1));
@@ -220,7 +220,6 @@ function recent(c, M, weeks, x, y, w, pitch, size) {
   const first = Math.max(monday(jan1), monday(M.todayNum) - (weeks - 1) * 7);
   for (let col = 0; col < weeks; col++) for (let r = 0; r < 7; r++) {
     const z = first + col * 7 + r;
-    if (z < jan1) continue;
     cell(c, colX(col), y + r * pitch, level(M.on(z)), z === M.todayNum, size);
   }
   return y + 7 * pitch - (pitch - size);
