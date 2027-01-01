@@ -235,10 +235,10 @@ export function widget(M, size) {
     const pitch = 16, cs = 13;
     recent(c, M, weeksIn(w, pitch, cs), 0, h - 7 * pitch + (pitch - cs), w, pitch, cs);
   } else if (size === "2x1") {
-    // the line sits midway between the widget's top edge (8px above this picture) and the grid:
-    // capitals run 17px above the baseline, so 8 + 26 - 17 = 17 above and 44 - 26 = 18 below
-    textAt(c, "head", 0, 26, `${num(M.week)} words this week`);
-    textAt(c, "text", w - 1, 26, streak, true);
+    // the line sits midway between the widget's top edge (8px above this picture) and the grid,
+    // judged by the lowercase letters, which are most of it; both parts share one baseline
+    textAt(c, "head", 0, 29, `${num(M.week)} words this week`);
+    textAt(c, "text", w - 1, 29, streak, true);
     const pitch = 20, cs = 17;
     recent(c, M, weeksIn(w, pitch, cs), 0, 44, w, pitch, cs);
   } else {
