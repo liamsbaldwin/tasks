@@ -243,21 +243,21 @@ export function widget(M, size) {
     recent(c, M, weeksIn(w, pitch, cs), 0, 44, w, pitch, cs);
   } else {
     textAt(c, "small", 0, 16, `Words written in ${M.year}`);
-    textAt(c, "big", 0, 72, num(M.words));
+    textAt(c, "big", 0, 80, num(M.words));
     let x = -inkSpan("small", plural(M.readings, "reading"))[0];
     for (const [n, word] of [[M.readings, "reading"], [M.essays, "essay"], [M.videos, "video"]]) {
-      x = text(c, "small", x, 100, plural(n, word)) + 16;
+      x = text(c, "small", x, 112, plural(n, word)) + 16;
     }
-    c.dots(0, 116, w, 1, 2);
-    textAt(c, "head", 0, 150, `${num(M.week)} words this week`);
-    textAt(c, "text", w - 1, 150, streak, true);
+    c.dots(0, 134, w, 1, 2);
+    textAt(c, "head", 0, 178, `${num(M.week)} words this week`);
+    textAt(c, "text", w - 1, 178, streak, true);
     const pitch = 24, cs = 20;
-    const bottom = recent(c, M, weeksIn(w, pitch, cs), 0, 170, w, pitch, cs);
-    let lx = textAt(c, "small", 0, bottom + 30, "Less") + 8;
-    for (let l = 0; l <= 4; l++) cell(c, lx + l * 18, bottom + 18, l, false, 13);
-    text(c, "small", lx + 5 * 18 + 4, bottom + 30, "More", INK.dark);
+    const bottom = recent(c, M, weeksIn(w, pitch, cs), 0, 204, w, pitch, cs);
+    let lx = textAt(c, "small", 0, bottom + 40, "Less") + 8;
+    for (let l = 0; l <= 4; l++) cell(c, lx + l * 18, bottom + 28, l, false, 13);
+    text(c, "small", lx + 5 * 18 + 4, bottom + 40, "More", INK.dark);
     const t = `Today ${plural(M.todayWords, "word")}`;
-    textAt(c, "small", w - 1, bottom + 30, t, true);
+    textAt(c, "small", w - 1, bottom + 40, t, true);
   }
   return c;
 }
